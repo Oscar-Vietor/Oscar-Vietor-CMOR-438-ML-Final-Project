@@ -1,7 +1,8 @@
 """L2-regularized binary logistic regression classifier trained via damped Newton/IRLS.
 
-This module provides :class:`LogisticClassifier`, the project's student-authored
-probabilistic linear classifier for the classification track in
+This module provides :class:`LogisticClassifier`, a pure Python/NumPy
+student-authored probabilistic linear classifier (with zero ``scikit-learn``
+or external ML library imports) for the classification track in
 ``docs/PRODUCT_CONTRACT.md`` (including classifying the BIBB DAZUBI 2025
 elevated premature-dissolution risk tier ``high_dissolution_risk`` derived
 strictly on training-split quantiles without target leakage).
@@ -14,7 +15,8 @@ from typing import Self
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
-from sklearn.base import BaseEstimator, ClassifierMixin
+
+from dsm_project.algorithms.student._base import _StudentClassifierMixin
 
 
 def _stable_sigmoid(logits: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -27,7 +29,7 @@ def _stable_sigmoid(logits: NDArray[np.float64]) -> NDArray[np.float64]:
     return probs
 
 
-class LogisticClassifier(ClassifierMixin, BaseEstimator):
+class LogisticClassifier(_StudentClassifierMixin):
     """Fit an L2-regularized binary logistic model via damped Newton (IRLS).
 
     Minimizes the strictly convex penalized Bernoulli negative log-likelihood
@@ -160,16 +162,6 @@ class LogisticClassifier(ClassifierMixin, BaseEstimator):
         tol_val = float(tolerance)
         if not np.isfinite(tol_val) or tol_val < 0.0:
             raise ValueError("tolerance must be finite and nonnegative")
-
-    @staticmethod
-    def _validate_features(features: ArrayLike) -> NDArray[np.float64]:
-        """Validate and coerce ``features`` into a finite 2D float64 array."""
-        array = np.asarray(features, dtype=float)
-        if array.ndim != 2 or array.shape[0] == 0 or array.shape[1] == 0:
-            raise ValueError("features must be a nonempty two-dimensional array")
-        if not np.isfinite(array).all():
-            raise ValueError("features must contain only finite values")
-        return array
 
     def _objective(
         self,
