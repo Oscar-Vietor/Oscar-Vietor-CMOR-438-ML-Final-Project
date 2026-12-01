@@ -1,0 +1,2 @@
+CPS Union (LU) structural test fixture.
+Constructed minimal sample matching BLS lu.* schemas for offline CI unit tests.

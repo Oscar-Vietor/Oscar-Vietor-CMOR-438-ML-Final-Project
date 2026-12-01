@@ -16,6 +16,7 @@ artifacts/*
 data/local/*
 !data/local/.gitkeep
 data/raw/*
+data/finalized/*
 *.zip
 *.tar.gz
 *.tgz
