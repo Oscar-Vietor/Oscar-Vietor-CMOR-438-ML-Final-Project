@@ -1,31 +1,42 @@
-# Dataset card
+# Project dataset card
+
+This project integrates four finalized open-data pipelines stored locally under `data/finalized/` (git-ignored) with full per-dataset cards alongside the generated CSVs (`data/finalized/*/DATASET_CARD.md`).
 
 ## Identity and provenance
 
-- Dataset name:
-- Source owner:
-- Retrieval method and date:
-- License or access agreement:
-- Immutable version, checksum, or query:
+| Dataset key | Official owner & source | Retrieval method & UTC timestamp | License / access terms | Key checksums (SHA-256) |
+| --- | --- | --- | --- | --- |
+| `us_unions` | U.S. BLS Current Population Survey (`lu.*`), `https://download.bls.gov/pub/time.series/lu/` | `scripts/pull_bls_lu.py` (`RiceCMOR438Project/1.0`); `2026-11-30T23:52:48.995693+00:00`; built via `scripts/build_lu_clean.py` at `2026-12-01T00:28:17.742872+00:00` | Public U.S. federal flat files (`TO BE VERIFIED`: exact BLS ToS notice) | `lu_observations_clean.csv`: `8b66ac18a268078da6b549bc67ac8a1de2b853a3b62e44c7267559ea518ad4cb`; `lu_series_clean.csv`: `61acde6303bf12fa5d8dbd6d08fd0e6364ce88fe995efb65bf121a1d56808089` |
+| `de_bibb_dazubi` | Bundesinstitut für Berufsbildung (BIBB) DAZUBI, `https://www.bibb.de/de/12129.php` | `scripts/pull_bibb_dazubi.py`; `2026-12-01T00:45:37.964866+00:00`; built via `scripts/build_bibb_dazubi_clean.py` at `2026-12-01T00:54:22.499127+00:00` | **CC BY-SA 4.0** (BIBB `Impressum` & `dazubi_berichtsjahre.pdf` p. 2) | `bibb_dazubi_indicators_national_2025_clean.csv`: `0bed6ac0fce40c4d9a1e1364e6653a381da786c85ebd402a22b7cc607b7fcef8`; `..._states_2025_clean.csv`: `942883926e42b96aff0a5fbdec39bb57ba60c9ca07af2ea099b170a256184fc0` |
+| `de_destatis_21211` | Statistisches Bundesamt (Destatis) EVAS `21211`, `destatis.de` Statistische Berichte `2023–2025` & Quality Report | `scripts/pull_destatis_21211.py`; `2026-12-01T02:27:54.422681+00:00`; built via `scripts/build_destatis_21211_clean.py` at `2026-12-01T02:34:42.758144+00:00` | Destatis public copyright with attribution (`© Statistisches Bundesamt, 2026`) | `timeseries_sector_panel`: `a376c29ac189966aa958cef94a2b2b77e1c9b8391330105a75253f99bbd45f73`; `bundesland_panel`: `a0dee53afc4d35ecc3299179dccabcf16b11e61f21632ba88dd4768f7bfeb375`; `occupation_kldb_panel`: `4b124d06127c510866e11399a7db9eb243dd568489e679b453231524bef0641d` |
+| `us_apprenticeship` | U.S. DOL ETA (`dol.gov/.../statistics/2011..2021`) + `OA_Grantee_Report_7.11.25.html` (`apprenticeship.gov`) | `scripts/pull_us_apprenticeship.py`; `2026-12-01T02:57:13.050677+00:00`; built via `scripts/build_us_apprenticeship_clean.py` at `2026-12-01T02:59:15.797598+00:00` | Public U.S. federal public-domain statistical releases | `national_timeseries`: `96e3ecd35f9e9f5489a0701e4034d01bc2adf342cedf7ee848cfb70b604838ba`; `state_panel`: `5b1f6c325124f37d044b742328529460de74e135f663640f7d1cf2aeb9169645`; `federal_breakdowns`: `0cd4a02eb3add40565821014deeea88a1f325d89c70f3574d3ac3133fe960fb1` |
 
 ## Observation and sampling
 
-- What does one row represent?
-- What population or process produced the rows?
-- Which units repeat, interact, or depend on one another?
-- Which time, site, batch, subject, or spatial boundaries matter?
+- **`us_unions`:** `32,423` annual-average CPS rows (`A01`, `1983–2025`, `1,241` series; `lu.data.0.Current` `32,147` + `lu.data.1.AllData`-only `276`) representing ~60,000 sampled households in the CPS outgoing rotation groups for civilian noninstitutional wage and salary workers aged 16+ (excluding self-employed workers).
+- **`de_bibb_dazubi`:** Statutory December 31 full-count census (*Totalerhebung*) of dual training contracts regulated under BBiG/HwO (`333` national rows, `3,789` `Bundesland × occupation_name` rows for `2025`; `2,005`-row KldB 2010 crosswalk; `18`-row `2008–2025` foreign-share series). Counts contracts rather than unique persons.
+- **`de_destatis_21211`:** Statutory December 31 full-count census under § 88 BBiG across German competent chambers (*Kammern*): `819` sector time-series rows (`2013–2025`, `loesungsquote_pct` from `2014`), `4,408` other-exam/instructor rows (`2013–2025`), `3,146` `Bundesland` panel rows (`2023–2025`), and `8,542` 5-digit `KldB 2010` occupation rows (`2023–2025`), stacked chronologically across the `2023–2025` reports so latest revisions override earlier cells.
+- **`us_apprenticeship`:** Registered Apprenticeship annual administrative tallies covering `239` `national_timeseries` rows (`FY 2001–2021` across `national_total`, `usmap_military`, `federal_workload_rapids`), `583` `state_panel` rows (`FY 2011–2021`), `471` `federal_breakdowns` rows (`FY 2011–2021`, RAPIDS workload only), and `61` active grant cohorts (`OA_Grantee_Report_7.11.25.html`, reporting PY 2023 / Q2 2024 outcomes).
+- **Structural dependence across all four sources:** Repeated annual aggregates, nested hierarchies (`Deutschland`/`U.S. Total`/`Grand Total`/`Insgesamt` vs. leaf slices), and derived cohort rates require temporal or grouped validation splits rather than naive row-level random splits.
 
 ## Schema and measurement
 
-Document each identifier, feature, unit, missing-value convention, target, and
-availability time. Identify post-outcome variables and other leakage risks.
+- **Explicit raw + status preservation:** Every ingestion module in `src/dsm_project/data/` retains uncoerced raw text tokens (`*_raw` / `value_raw`) alongside parsed numeric values (`NaN` when suppressed/absent) and explicit status flags (`*_status` / `status_flag`):
+  - **`us_unions`:** `value_status` (`observed` = `32,220`; `suppressed_or_missing` = `203` for `"-"` with `footnote_codes == "7"`); mixes counts (`tdata_code="00"`), rates (`"01"` / `pcts_code="05"`), and weekly USD (`earn_code="01"`).
+  - **`de_bibb_dazubi`:** Numeric counts rounded to multiples of 3 (`0` violations across `333` national and `3,789` state rows); `"*"` suppresses rates with base `< 20` (`614` national, `18,557` state cells -> `suppressed_min_cases`); `lq_method_flag == "E"` marks non-*Schichtenmodell* ratio fallback (`2` national, `120` state rows); `is_total_row` marks `"Insgesamt"` rows; `nrw_part_time_2024_caution` marks `9` 2024 NRW MFA/ZFA rows.
+  - **`de_destatis_21211`:** Maps Destatis markers (`"."`, `"X"`, `"-"`, `"…"`, `"–"`, `"/"`, `"r"`, `"*"`) and cross-table unjoined cells (`not_in_source_table = 18,512`, e.g., training wages reported only for `Nationalitaet == "Insgesamt"`; `cell_locked_not_meaningful = 170`; `ok = 81,894`). Verifies BStatG § 16 rounding across all `74,046` count cells (`non_multiple_of_3_cells = 0`), decomposes zero-padded 5-digit `kldb_5digit` codes, and sets `is_total_row`.
+  - **`us_apprenticeship`:** Canonicalizes full state names/typos (`"District of Colombia"` -> `DC`) and USPS codes; distinguishes `"active_during_period"` (`FY 2012–2013`, `104` rows) vs. `"active_end_of_period"` (`479` rows) in `active_metric_definition`; adds `program_type_is_union_joint` (`Joint Labor-Management` vs. `Employer Only` / `Employer Only (Non-Joint)`); and maps `-1` in `OA_Grantee_Report_7.11.25.html` to `numeric=None, status="suppressed_pii"` (`8` cells).
+- **Leakage risks:** Contemporaneous target numerators/denominators (`early_terminations_total`, `loesungen`, `bestandene_pruefungen`, `completers`, union member counts vs. density), future years, and mixed `is_total_row == True` / `0000` aggregate rows must be excluded before fitting.
 
 ## Data access and privacy
 
-State what may be committed, what remains local or remote, which credentials
-are required, and how CI obtains a safe structural fixture.
+- **Repository boundaries:** `data/raw/*`, `data/local/*`, `data/finalized/*`, `.env`, and `configs/student.toml` are ignored in `.gitignore`. Only `scripts/`, `src/dsm_project/data/`, `docs/`, `configs/*.example`, `data/fixtures/`, and offline `tests/` are tracked in Git.
+- **Credentials & PII:** None of the four public ingestion pipelines require credentials (optional GENESIS-Online REST env vars in `pull_destatis_21211.py` remain unused unless supplied locally and must never be committed). All datasets contain aggregate public statistics only, with upstream disclosure controls (multiples of 3, `<20` suppression, BLS `"-"`, DOL `-1`) preserved untouched.
+- **CI structural fixtures:** Offline tests run via committed structural fixtures (`data/fixtures/bls_lu_sample/` for `tests/test_bls_lu.py`) and deterministic in-memory `.xlsx` / HTML / JSON builders (`tests/test_bibb_dazubi.py`, `tests/test_destatis_21211.py`, `tests/test_us_apprenticeship.py`).
 
 ## Representativeness and limitations
 
-Describe known exclusions, selection effects, label limitations, measurement
-changes, and populations for which the dataset is not evidence.
+- **BLS `lu` (`us_unions`):** Excludes self-employed workers; `1983–1999` exclude agriculture (`footnote_codes="5"`, `102` rows); `2025` is an 11-month average excluding October 2025 due to the federal government shutdown (`footnote_codes="11"`, `1,213` rows); `education_text` and `seasonal_text` are constant across `lu.series` (`TO BE VERIFIED`: exact SIC/NAICS & Census occupation crosswalk breaks across 1983–2025).
+- **German Dual VET (`de_bibb_dazubi`, `de_destatis_21211`):** Chamber jurisdiction (`Ausbildungsbereich`) rather than employer WZ 2008 industry undercounts *Öffentlicher Dienst* and *Freie Berufe*; random assignment of `"divers"` / `"ohne Angabe"` to male/female in small cells introduces minor gender parity noise; `2024` NRW MFA part-time over-reporting (`1,726` / `>86%`) distorts 2024–2025 NRW/Freie-Berufe part-time trends; excludes non-BBiG school-based nursing/care programs.
+- **U.S. DOL (`us_apprenticeship`):** Federal Workload breakdowns (`gender`, `race`, `ethnicity`, `occupation`, `industry`, `program_type`) omit independent aggregate-only SAA states (~12–25 states depending on fiscal year); `FY 2022–2025` state-by-year tabular CSVs are not exportable through `apprenticeship.gov`'s `allowDataAccess: false` Tableau previews (`TO BE VERIFIED`); WIOA grantee earnings/employment outcomes suffer non-state SSN wage-match gaps (`NA` / `suppressed_pii`).
+- **Institutional non-equivalence:** German BBiG/HwO dual contracts, U.S. RAPIDS/SAA apprenticeships, and U.S. CPS union affiliation series reflect legally and statistically non-equivalent constructs and must not be concatenated into unified country-pooled feature matrices.
