@@ -10,14 +10,34 @@ from dsm_project.data.bls_lu import (
     build_clean_bls_lu,
     write_clean_bls_lu,
 )
+from dsm_project.data.destatis_21211 import (
+    Destatis21211BuildResult,
+    DestatisParsedValue,
+    build_clean_destatis_21211,
+    compute_sha256,
+    is_destatis_total_row,
+    parse_destatis_value,
+    parse_kldb_2010_code,
+    read_xlsx_sheets_filtered,
+    write_clean_destatis_21211,
+)
 from dsm_project.data.registry import load_project_dataset
 
 __all__ = [
     "BIBBDazubiBuildResult",
     "BLSLuBuildResult",
+    "Destatis21211BuildResult",
+    "DestatisParsedValue",
     "build_clean_bibb_dazubi",
     "build_clean_bls_lu",
+    "build_clean_destatis_21211",
+    "compute_sha256",
+    "is_destatis_total_row",
     "load_project_dataset",
+    "parse_destatis_value",
+    "parse_kldb_2010_code",
+    "read_xlsx_sheets_filtered",
     "write_clean_bibb_dazubi",
     "write_clean_bls_lu",
+    "write_clean_destatis_21211",
 ]
