@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -274,11 +275,14 @@ def parse_bibb_numeric(raw_value: str) -> tuple[float | None, str]:
     if cleaned in {"-", ".", "/", "X", "x"}:
         return None, "suppressed_or_missing"
     try:
-        return float(cleaned), "observed"
+        parsed = float(cleaned)
     except ValueError as error:
         raise ValueError(
             f"Unexpected non-numeric BIBB cell token: {cleaned!r}"
         ) from error
+    if not math.isfinite(parsed):
+        raise ValueError(f"Non-finite BIBB numeric token: {cleaned!r}")
+    return parsed, "observed"
 
 
 def normalize_occupation_name(name: str) -> str:

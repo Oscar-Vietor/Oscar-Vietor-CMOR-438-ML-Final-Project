@@ -236,3 +236,21 @@ time_column = "reporting_year"
     dataset = load_project_dataset(config)
     assert len(dataset.observations) == 10
     assert dataset.observations[dataset.identifier].is_unique
+
+    with pytest.raises(ValueError, match="All target values must be finite"):
+        compute_train_only_binary_risk(
+            pd.Series([10.0, 20.0, 30.0, np.nan]),
+            np.array([0, 1, 2]),
+        )
+
+    out_custom = tmp_path / "custom_bibb_modeling.csv"
+    write_bibb_modeling_table(
+        states_csv_path=states_csv,
+        output_csv_path=out_custom,
+        summary_json_path=None,
+        risk_quantile=0.5,
+        exclude_lq_method_e=True,
+    )
+    custom_df = pd.read_csv(out_custom, encoding="utf-8-sig")
+    assert len(custom_df) == 9
+    assert out_custom.read_bytes()[:3] == b"\xef\xbb\xbf"

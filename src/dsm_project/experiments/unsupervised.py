@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import pandas as pd
 from numpy.typing import NDArray
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
@@ -38,18 +39,53 @@ class RepresentationResult:
     feature_names: tuple[str, ...]
 
 
+def _validated_unsupervised_features(dataset: ProjectDataset) -> pd.DataFrame:
+    """Validate unsupervised task declaration, total-row exclusion, and finiteness."""
+
+    task = dataset.tasks["unsupervised"]
+    if task.kind is not TaskKind.UNSUPERVISED:
+        raise ValueError("The declared task is not unsupervised")
+    if (
+        "is_total_row" in dataset.observations
+        and dataset.observations["is_total_row"].astype(bool).any()
+    ):
+        raise ValueError(
+            "Unsupervised features may not mix aggregate is_total_row rows "
+            "with component rows"
+        )
+    features = dataset.observations.loc[:, task.feature_columns]
+    if not np.isfinite(features.to_numpy(dtype=float)).all():
+        raise ValueError("Unsupervised features contain missing or non-finite values")
+    return features
+
+
 def run_clustering_example(
     dataset: ProjectDataset,
     config: ProjectConfig,
     *,
     clusters: int = 3,
 ) -> ClusteringResult:
-    """Fit clusters without labels and audit stability under another seed."""
+    """Fit clusters without labels and audit stability under another seed.
 
+    Parameters
+    ----------
+    dataset
+        Validated :class:`~dsm_project.contracts.ProjectDataset` containing the
+        ``"unsupervised"`` task declaration without aggregate total rows.
+    config
+        Project configuration supplying ``split["random_state"]``.
+    clusters
+        Number of k-means clusters to fit.
+
+    Returns
+    -------
+    ClusteringResult
+        Cluster labels, silhouette score, multi-seed ARI stability, optional
+        external audit ARI, and scaled cluster centroids.
+    """
+
+    features = _validated_unsupervised_features(dataset)
     task = dataset.tasks["unsupervised"]
-    if task.kind is not TaskKind.UNSUPERVISED:
-        raise ValueError("The declared task is not unsupervised")
-    features = dataset.observations.loc[:, task.feature_columns]
     scaled = StandardScaler().fit_transform(features)
     seed = int(config.split.get("random_state", 438))
     first_model = KMeans(n_clusters=clusters, n_init=20, random_state=seed)
@@ -75,10 +111,25 @@ def run_pca_example(
     *,
     components: int = 2,
 ) -> RepresentationResult:
-    """Fit a standardized PCA representation without outcome labels."""
+    """Fit a standardized PCA representation without outcome labels.
 
+    Parameters
+    ----------
+    dataset
+        Validated :class:`~dsm_project.contracts.ProjectDataset` containing the
+        ``"unsupervised"`` task declaration without aggregate total rows.
+    components
+        Number of principal components to retain.
+
+    Returns
+    -------
+    RepresentationResult
+        Projected coordinates, explained variance ratios, principal component
+        loadings, and feature names.
+    """
+
+    features = _validated_unsupervised_features(dataset)
     task = dataset.tasks["unsupervised"]
-    features = dataset.observations.loc[:, task.feature_columns]
     pipeline = make_pipeline(StandardScaler(), PCA(n_components=components))
     coordinates = pipeline.fit_transform(features)
     pca = pipeline.named_steps["pca"]

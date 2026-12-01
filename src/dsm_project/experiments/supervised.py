@@ -286,6 +286,14 @@ def evaluate_supervised_estimator(
 
     features = dataset.observations.loc[:, task.feature_columns]
     targets = dataset.observations.loc[:, task.target_column]
+    if not np.isfinite(features.to_numpy(dtype=float)).all():
+        raise ValueError(
+            f"Task {task_name!r} features contain missing or non-finite values"
+        )
+    if not np.isfinite(targets.to_numpy(dtype=float)).all():
+        raise ValueError(
+            f"Task {task_name!r} targets contain missing or non-finite values"
+        )
     train_idx, test_idx = _split_indices(
         dataset.observations,
         config,
@@ -296,6 +304,13 @@ def evaluate_supervised_estimator(
     test_x = features.iloc[test_idx]
     train_y = targets.iloc[train_idx]
     test_y = targets.iloc[test_idx]
+    if (
+        task.kind is TaskKind.CLASSIFICATION
+        and pd.Series(train_y).nunique(dropna=True) < 2
+    ):
+        raise ValueError(
+            f"Classification training split for {task_name!r} contains <2 classes"
+        )
     estimator.fit(train_x, train_y)
     predictions = estimator.predict(test_x)
     if task.kind is TaskKind.REGRESSION:

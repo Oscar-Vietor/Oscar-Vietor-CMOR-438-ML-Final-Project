@@ -192,8 +192,8 @@ def compute_train_only_binary_risk(
     Raises
     ------
     ValueError
-        If ``quantile`` lies outside ``(0, 1)`` or training targets are empty
-        or non-finite.
+        If ``quantile`` lies outside ``(0, 1)``, or if training or full-series
+        target values are empty or non-finite.
     """
     if not 0.0 < float(quantile) < 1.0:
         raise ValueError("quantile must lie strictly between zero and one")
@@ -202,6 +202,8 @@ def compute_train_only_binary_risk(
         raise ValueError("Training target values must be nonempty and finite")
     threshold = float(np.quantile(train_series.to_numpy(dtype=float), float(quantile)))
     all_values = pd.to_numeric(target_values, errors="raise")
+    if not np.isfinite(all_values).all():
+        raise ValueError("All target values must be finite before risk thresholding")
     labels = (all_values >= threshold).astype(int)
     return labels, threshold
 
@@ -440,6 +442,13 @@ def write_bibb_modeling_table(
     output_csv_path: Path | str = DEFAULT_MODELING_OUTPUT_PATH,
     summary_json_path: Path | str | None = DEFAULT_MODELING_SUMMARY_PATH,
     *,
+    feature_columns: tuple[str, ...] = PRE_OUTCOME_FEATURE_COLUMNS,
+    target_column: str = "early_termination_rate_lq_pct",
+    group_column: str = "occupation_name",
+    test_fraction: float = 0.25,
+    random_state: int = 438,
+    risk_quantile: float = 0.75,
+    sensitivity_cutoff_pct: float = 30.0,
     exclude_lq_method_e: bool = False,
 ) -> dict[str, Path]:
     """Read finalized BIBB state CSV, build modeling table, and write outputs.
@@ -454,6 +463,21 @@ def write_bibb_modeling_table(
     summary_json_path
         Optional destination path for the audit JSON containing SHA-256 digests,
         row-exclusion statistics, caution counts, and the train-only cutoff.
+    feature_columns
+        Pre-outcome predictor columns forwarded to
+        :func:`build_bibb_modeling_table`.
+    target_column
+        Continuous target column forwarded to :func:`build_bibb_modeling_table`.
+    group_column
+        Grouping key forwarded to :func:`build_bibb_modeling_table`.
+    test_fraction
+        Grouped holdout fraction forwarded to :func:`build_bibb_modeling_table`.
+    random_state
+        Random seed forwarded to :func:`build_bibb_modeling_table`.
+    risk_quantile
+        Training-split quantile forwarded to :func:`build_bibb_modeling_table`.
+    sensitivity_cutoff_pct
+        Fixed domain cutoff forwarded to :func:`build_bibb_modeling_table`.
     exclude_lq_method_e
         Forwarded to :func:`build_bibb_modeling_table` to optionally exclude
         ``lq_method_flag == "E"`` rows.
@@ -479,6 +503,13 @@ def write_bibb_modeling_table(
     )
     result = build_bibb_modeling_table(
         raw_states,
+        feature_columns=feature_columns,
+        target_column=target_column,
+        group_column=group_column,
+        test_fraction=test_fraction,
+        random_state=random_state,
+        risk_quantile=risk_quantile,
+        sensitivity_cutoff_pct=sensitivity_cutoff_pct,
         exclude_lq_method_e=exclude_lq_method_e,
     )
 

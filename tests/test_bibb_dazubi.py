@@ -479,3 +479,7 @@ def test_repair_mojibake_and_nfc_normalization() -> None:
     assert clean_text("Verka\u0308ufer\xad/-in\xa0") == "Verkäufer/-in"
     assert clean_text("Verkäufer/\xa0-in") == "Verkäufer/ -in"
     assert clean_text("VerkÃ¤ufer/-in") == "Verkäufer/-in"
+    with pytest.raises(ValueError, match="Non-finite BIBB numeric token"):
+        parse_bibb_numeric("inf")
+    with pytest.raises(ValueError, match="Non-finite BIBB numeric token"):
+        parse_bibb_numeric("NaN")

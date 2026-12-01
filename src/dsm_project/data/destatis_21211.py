@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -521,6 +522,8 @@ def parse_destatis_value(
     try:
         numeric = float(normalized)
     except ValueError:
+        return DestatisParsedValue(raw_text, None, "unparsed_text", None)
+    if not math.isfinite(numeric):
         return DestatisParsedValue(raw_text, None, "unparsed_text", None)
 
     if integer_count:

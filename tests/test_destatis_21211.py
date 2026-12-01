@@ -141,6 +141,8 @@ def test_parse_destatis_value_markers_and_rounding() -> None:
     assert parse_destatis_value("–").status == "series_break"
     assert parse_destatis_value("/").status == "not_reliable_suppressed"
     assert parse_destatis_value(None).status == "missing"
+    assert parse_destatis_value("inf").status == "unparsed_text"
+    assert parse_destatis_value("nan").status == "unparsed_text"
 
     with pytest.raises(ValueError, match="Unexpected boolean"):
         parse_destatis_value(True)
