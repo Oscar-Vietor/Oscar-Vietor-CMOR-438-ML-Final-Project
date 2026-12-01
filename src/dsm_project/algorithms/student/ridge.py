@@ -1,7 +1,8 @@
 """Closed-form L2-regularized (Ridge) linear regression estimator.
 
-This module provides :class:`RidgeRegressor`, the project's student-authored
-regularized linear model for the regression track in
+This module provides :class:`RidgeRegressor`, a pure Python/NumPy
+student-authored regularized linear model (with zero ``scikit-learn`` or
+external ML library imports) for the regression track in
 ``docs/PRODUCT_CONTRACT.md`` (including the flagship German BIBB DAZUBI
 2025 state-occupation early-termination regression task predicting
 ``early_termination_rate_lq_pct`` from strictly pre-outcome entrant shares
@@ -14,10 +15,11 @@ from typing import Self
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-from sklearn.base import BaseEstimator, RegressorMixin
+
+from dsm_project.algorithms.student._base import _StudentRegressorMixin
 
 
-class RidgeRegressor(RegressorMixin, BaseEstimator):
+class RidgeRegressor(_StudentRegressorMixin):
     """Fit an L2-regularized affine linear model in closed form via SVD.
 
     Solves the ridge regression objective over feature matrix
@@ -112,16 +114,6 @@ class RidgeRegressor(RegressorMixin, BaseEstimator):
             raise ValueError("alpha must be finite and nonnegative")
         if not isinstance(fit_intercept, (bool, np.bool_)):
             raise ValueError("fit_intercept must be a boolean")
-
-    @staticmethod
-    def _validate_features(features: ArrayLike) -> NDArray[np.float64]:
-        """Validate and coerce ``features`` into a finite 2D float64 array."""
-        array = np.asarray(features, dtype=float)
-        if array.ndim != 2 or array.shape[0] == 0 or array.shape[1] == 0:
-            raise ValueError("features must be a nonempty two-dimensional array")
-        if not np.isfinite(array).all():
-            raise ValueError("features must contain only finite values")
-        return array
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Fit L2-regularized weights and optional intercept via thin SVD.
