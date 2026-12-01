@@ -67,7 +67,22 @@ ABSOLUTE_COUNT_COLUMNS: tuple[str, ...] = tuple(
 
 @dataclass(frozen=True, slots=True)
 class BIBBDazubiBuildResult:
-    """Cleaned BIBB DAZUBI tables and summary metadata from one build run."""
+    """Cleaned German BIBB DAZUBI tables and build audit summary.
+
+    Attributes
+    ----------
+    national_indicators
+        National-level dual-apprenticeship occupation table (including ``Insgesamt``).
+    state_indicators
+        Federal-state by occupation indicator table across 16 German Länder.
+    kldb_crosswalk
+        Survey occupation crosswalk with zero-padded KldB 2010 keys and MINT flags.
+    foreign_share_timeseries
+        Longitudinal ``2008–2025`` foreign-apprentice share (%) series.
+    summary
+        Audit dictionary tracking KldB matching, multiples-of-3 checks, ``*``
+        suppression counts, ``lq_method_flag == "E"``, and 2024 NRW cautions.
+    """
 
     national_indicators: pd.DataFrame
     state_indicators: pd.DataFrame
@@ -77,7 +92,18 @@ class BIBBDazubiBuildResult:
 
 
 def clean_text(value: str) -> str:
-    """Normalize line breaks/whitespace and strip control characters."""
+    """Normalize internal whitespace and strip control characters from text.
+
+    Parameters
+    ----------
+    value
+        Input string from an XML cell, CSV field, or HTML node.
+
+    Returns
+    -------
+    str
+        Trimmed single-space-normalized string without control characters.
+    """
 
     without_ctrl = _CONTROL_CHAR_RE.sub("", value)
     return re.sub(r"\s+", " ", without_ctrl).strip()
@@ -93,7 +119,23 @@ def _column_index(col_letters: str) -> int:
 
 
 def read_xlsx_sheets(path: Path) -> dict[str, list[list[str]]]:
-    """Read all sheets of an ``.xlsx`` workbook using Python stdlib only."""
+    """Read all worksheets of an ``.xlsx`` workbook using Python stdlib XML.
+
+    Parameters
+    ----------
+    path
+        Path to an existing ``.xlsx`` workbook archive.
+
+    Returns
+    -------
+    dict[str, list[list[str]]]
+        Mapping from sheet title to cleaned row lists with empty rows omitted.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist on disk.
+    """
 
     if not path.is_file():
         raise FileNotFoundError(f"Missing required BIBB Excel file: {path}")
@@ -161,7 +203,25 @@ def read_xlsx_sheets(path: Path) -> dict[str, list[list[str]]]:
 
 
 def parse_bibb_numeric(raw_value: str) -> tuple[float | None, str]:
-    """Parse one BIBB DAZUBI numeric cell while recording suppression status."""
+    """Parse one BIBB DAZUBI indicator cell while preserving suppression flags.
+
+    Parameters
+    ----------
+    raw_value
+        Raw string token extracted from a BIBB Excel cell.
+
+    Returns
+    -------
+    tuple[float | None, str]
+        Pair ``(numeric_value, status_flag)`` where ``status_flag`` is one of
+        ``"observed"``, ``"suppressed_min_cases"`` (``*``),
+        ``"suppressed_or_missing"`` (``-/.//X``), or ``"empty"``.
+
+    Raises
+    ------
+    ValueError
+        If a non-empty token is neither numeric nor a recognized marker.
+    """
 
     cleaned = clean_text(raw_value)
     if cleaned == "":
@@ -179,7 +239,18 @@ def parse_bibb_numeric(raw_value: str) -> tuple[float | None, str]:
 
 
 def normalize_occupation_name(name: str) -> str:
-    """Normalize occupation labels for KldB 2010 matching across BIBB tables."""
+    """Normalize occupation labels for KldB 2010 matching across BIBB tables.
+
+    Parameters
+    ----------
+    name
+        Raw occupation label from a BIBB indicator or crosswalk workbook.
+
+    Returns
+    -------
+    str
+        Normalized label with predecessor/specialty wrappers standardized.
+    """
 
     text = clean_text(name)
     text = text.replace("(ggf. mit Vorgänger)", "")
@@ -189,14 +260,36 @@ def normalize_occupation_name(name: str) -> str:
 
 
 def strip_jurisdiction_suffix(name: str) -> str:
-    """Remove trailing chamber/jurisdiction parentheses such as '(IH/Hw/HwEx)'."""
+    """Remove trailing chamber jurisdiction parentheses such as ``(IH/Hw)``.
+
+    Parameters
+    ----------
+    name
+        Occupation label possibly carrying a trailing jurisdiction tag.
+
+    Returns
+    -------
+    str
+        Normalized base occupation title without trailing parentheses.
+    """
 
     normalized = normalize_occupation_name(name)
     return re.sub(r"\s*\([^)]*\)\s*$", "", normalized).strip()
 
 
 def extract_jurisdiction_codes(name: str) -> str:
-    """Extract trailing parenthetical jurisdiction tags if present."""
+    """Extract trailing parenthetical chamber jurisdiction codes if present.
+
+    Parameters
+    ----------
+    name
+        Raw occupation string (for example ``"Elektroniker/in (IH/Hw)"``).
+
+    Returns
+    -------
+    str
+        Extracted jurisdiction tag text without parentheses, or ``""`` if absent.
+    """
 
     match = re.search(r"\(([^)]+)\)\s*$", clean_text(name))
     return "" if match is None else match.group(1).strip()
@@ -211,7 +304,19 @@ def _cell(row: list[str], idx: int) -> str:
 def load_kldb2010_crosswalk(
     raw_dir: Path,
 ) -> tuple[pd.DataFrame, dict[str, dict[str, Any]]]:
-    """Build KldB 2010 occupation crosswalk and lookup index from BIBB lists."""
+    """Build the KldB 2010 occupation crosswalk and lookup index from BIBB files.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing the downloaded BIBB DAZUBI ``.xlsx`` lists.
+
+    Returns
+    -------
+    tuple[pandas.DataFrame, dict[str, dict[str, Any]]]
+        Survey-occupation crosswalk DataFrame alongside a multi-index dictionary
+        used by :func:`resolve_occupation_kldb`.
+    """
 
     kldb_sheets = read_xlsx_sheets(raw_dir / KLDB_WORKBOOK)
     zuord_sheets = read_xlsx_sheets(raw_dir / ZUORDNUNGEN_WORKBOOK)
@@ -352,7 +457,22 @@ def resolve_occupation_kldb(
     occupation_name: str,
     lookup: dict[str, Any],
 ) -> dict[str, Any]:
-    """Resolve an indicator-sheet occupation label to KldB 2010 and sector metadata."""
+    """Resolve an indicator-sheet occupation label to KldB 2010 and sector metadata.
+
+    Parameters
+    ----------
+    occupation_name
+        Canonical occupation string from a BIBB indicator worksheet.
+    lookup
+        Multi-key lookup dictionary built by :func:`load_kldb2010_crosswalk`.
+
+    Returns
+    -------
+    dict[str, Any]
+        Metadata dictionary containing ``kldb2010_5_code``,
+        ``kldb2010_8_codes``, ``kldb2010_match_source``, ``pdl_sector``,
+        ``is_mint``, and ``mint_focus``.
+    """
 
     norm = normalize_occupation_name(occupation_name)
     base = strip_jurisdiction_suffix(occupation_name)
@@ -510,7 +630,19 @@ def _clean_indicator_rows(
 
 
 def clean_foreign_share_timeseries(raw_dir: Path) -> pd.DataFrame:
-    """Parse 2008-2025 foreign apprentice share (%) by occupation group."""
+    """Parse ``2008–2025`` foreign-apprentice share (%) across occupation groups.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing the raw BIBB foreign-apprentice workbook.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Annual time-series DataFrame with parsed shares, raw tokens, and
+        suppression flags for all eight BIBB occupation categories.
+    """
 
     sheets = read_xlsx_sheets(raw_dir / FOREIGN_BERUFE_WORKBOOK)
     rows = sheets["Ausländeranteile Berufsgruppen"]
@@ -557,7 +689,20 @@ def _count_status_markers(df: pd.DataFrame) -> dict[str, int]:
 
 
 def build_clean_bibb_dazubi(raw_dir: Path) -> BIBBDazubiBuildResult:
-    """Build all cleaned German BIBB DAZUBI tables and summary statistics."""
+    """Build all cleaned German BIBB DAZUBI tables and audit statistics.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing raw BIBB DAZUBI Excel workbooks and optional
+        ``provenance.json``.
+
+    Returns
+    -------
+    BIBBDazubiBuildResult
+        Standardized national/state indicator frames, KldB 2010 crosswalk,
+        foreign-share time series, and anomaly/rounding audit metadata.
+    """
 
     crosswalk_df, lookup = load_kldb2010_crosswalk(raw_dir)
     ind_sheets = read_xlsx_sheets(raw_dir / INDICATORS_WORKBOOK)
@@ -675,7 +820,21 @@ def write_clean_bibb_dazubi(
     result: BIBBDazubiBuildResult,
     out_dir: Path,
 ) -> dict[str, dict[str, Any]]:
-    """Write cleaned German BIBB DAZUBI CSVs and summary.json to ``out_dir``."""
+    """Write cleaned BIBB DAZUBI CSVs and ``summary.json`` to disk.
+
+    Parameters
+    ----------
+    result
+        Build result returned by :func:`build_clean_bibb_dazubi`.
+    out_dir
+        Destination directory (typically git-ignored under ``data/finalized/``).
+
+    Returns
+    -------
+    dict[str, dict[str, Any]]
+        Artifact metadata mapping (paths, byte sizes, SHA-256 digests) for all
+        written CSVs and ``summary.json``.
+    """
 
     out_dir.mkdir(parents=True, exist_ok=True)
     outputs_spec = (

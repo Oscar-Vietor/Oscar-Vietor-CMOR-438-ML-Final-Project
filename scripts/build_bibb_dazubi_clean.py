@@ -15,7 +15,13 @@ LOGGER = logging.getLogger("build_bibb_dazubi_clean")
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse CLI arguments for raw input and finalized output directories."""
+    """Parse CLI arguments for raw input and finalized output directories.
+
+    Returns
+    -------
+    argparse.Namespace
+        Parsed ``raw_dir`` and ``out_dir`` filesystem paths.
+    """
 
     parser = argparse.ArgumentParser(
         description="Clean and join German BIBB DAZUBI workbooks."
@@ -36,7 +42,13 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Run the BIBB DAZUBI cleaning pipeline, write outputs, and log summary stats."""
+    """Run the BIBB DAZUBI cleaning pipeline, write outputs, and log stats.
+
+    Notes
+    -----
+    Delegates parsing and auditing to :func:`build_clean_bibb_dazubi` and
+    writes CSVs plus ``summary.json`` into git-ignored ``--out-dir``.
+    """
 
     logging.basicConfig(
         level=logging.INFO,
