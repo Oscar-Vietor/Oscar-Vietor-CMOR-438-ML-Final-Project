@@ -24,14 +24,8 @@ _COL_REF_RE = re.compile(r"^([A-Z]+)")
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 _CONTINUATION_CHARS = "".join(
     sorted(
-        {
-            bytes([b]).decode("latin-1")
-            for b in range(0x80, 0xC0)
-        }
-        | {
-            bytes([b]).decode("cp1252", errors="ignore")
-            for b in range(0x80, 0xC0)
-        }
+        {bytes([b]).decode("latin-1") for b in range(0x80, 0xC0)}
+        | {bytes([b]).decode("cp1252", errors="ignore") for b in range(0x80, 0xC0)}
         - {""}
     )
 )
