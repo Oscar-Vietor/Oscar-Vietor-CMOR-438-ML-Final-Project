@@ -1,7 +1,8 @@
 """CART classification tree estimator using axis-aligned impurity reduction.
 
-This module provides :class:`DecisionTreeClassifier`, the project's
-student-authored interpretable recursive-partitioning classifier for the
+This module provides :class:`DecisionTreeClassifier`, a pure Python/NumPy
+student-authored interpretable recursive-partitioning classifier (with zero
+``scikit-learn`` or external ML library imports) for the
 ``Decision trees (Primary interpretable)`` row of ``docs/PRODUCT_CONTRACT.md``
 (supporting multi-class and binary classification tasks without target leakage
 when evaluated inside grouped or temporal splits).
@@ -15,7 +16,8 @@ from typing import Literal, Self
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
-from sklearn.base import BaseEstimator, ClassifierMixin
+
+from dsm_project.algorithms.student._base import _StudentClassifierMixin
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,7 @@ def _vectorized_impurity(
     return -np.sum(terms, axis=1)
 
 
-class DecisionTreeClassifier(ClassifierMixin, BaseEstimator):
+class DecisionTreeClassifier(_StudentClassifierMixin):
     """Fit a deterministic CART decision-tree classifier via impurity reduction.
 
     Recursively partitions the feature space :math:`X \\in \\mathbb{R}^{n \\times p}`
@@ -197,16 +199,6 @@ class DecisionTreeClassifier(ClassifierMixin, BaseEstimator):
         dec = float(min_impurity_decrease)
         if not np.isfinite(dec) or dec < 0.0:
             raise ValueError("min_impurity_decrease must be finite and nonnegative")
-
-    @staticmethod
-    def _validate_features(features: ArrayLike) -> NDArray[np.float64]:
-        """Validate and coerce ``features`` into a finite 2D float64 array."""
-        array = np.asarray(features, dtype=float)
-        if array.ndim != 2 or array.shape[0] == 0 or array.shape[1] == 0:
-            raise ValueError("features must be a nonempty two-dimensional array")
-        if not np.isfinite(array).all():
-            raise ValueError("features must contain only finite values")
-        return array
 
     def _best_split(
         self,
