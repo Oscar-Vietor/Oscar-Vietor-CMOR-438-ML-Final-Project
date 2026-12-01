@@ -15,6 +15,16 @@ artifacts/*
 !artifacts/README.md
 data/local/*
 !data/local/.gitkeep
+data/raw/*
+data/finalized/*
+*.zip
+*.tar.gz
+*.tgz
+*.7z
+*.dta
+*.sas7bdat
+*.sav
+*.rds
 configs/student.toml
 coverage.xml
 htmlcov/
