@@ -7,11 +7,12 @@ from dsm_project.algorithms.registry import (
     create_student_algorithm,
     registered_student_algorithms,
 )
-from dsm_project.algorithms.student import RidgeRegressor
+from dsm_project.algorithms.student import LogisticClassifier, RidgeRegressor
 
 __all__ = [
     "STUDENT_ALGORITHMS",
     "BatchLinearRegressor",
+    "LogisticClassifier",
     "MajorityClassifier",
     "MeanRegressor",
     "RidgeRegressor",
