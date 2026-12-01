@@ -51,7 +51,24 @@ class ExperimentResult:
 
 
 def available_models(kind: TaskKind) -> tuple[str, ...]:
-    """Return the stable reference catalog for a supervised task kind."""
+    """Return the stable reference model names for a supervised task kind.
+
+    Parameters
+    ----------
+    kind
+        Supervised task variant (:attr:`TaskKind.REGRESSION` or
+        :attr:`TaskKind.CLASSIFICATION`).
+
+    Returns
+    -------
+    tuple[str, ...]
+        Ordered tuple of supported reference estimator identifiers.
+
+    Raises
+    ------
+    ValueError
+        If ``kind`` is not a supervised task kind.
+    """
 
     catalogs = {
         TaskKind.REGRESSION: (
@@ -128,7 +145,34 @@ def _split_indices(
     task_kind: TaskKind,
     targets: pd.Series,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Split observations by time_column, group_column, or stratified fallback."""
+    """Partition row indices by ``time_column``, ``group_column``, or fallback.
+
+    Parameters
+    ----------
+    observations
+        Validated observation DataFrame containing configured split columns.
+    config
+        Loaded project configuration providing ``split["test_fraction"]``,
+        ``split["random_state"]``, and optional ``time_column`` /
+        ``group_column`` settings.
+    task_kind
+        Supervised task kind controlling stratification in fallback splits.
+    targets
+        Target series aligned row-for-row with ``observations``.
+
+    Returns
+    -------
+    tuple[numpy.ndarray, numpy.ndarray]
+        Disjoint positional index arrays ``(train_idx, test_idx)``. Chronological
+        splits trigger when ``time_column`` has at least two distinct values;
+        single-period frames fall through to grouped or stratified splits.
+
+    Raises
+    ------
+    ValueError
+        If declared ``time_column`` or ``group_column`` is absent, contains
+        null values, or has fewer than two distinct groups.
+    """
 
     test_fraction = float(config.split["test_fraction"])
     seed = int(config.split.get("random_state", 438))
@@ -200,10 +244,37 @@ def evaluate_supervised_estimator(
     estimator_name: str,
     estimator: BaseEstimator,
 ) -> ExperimentResult:
-    """Fit an estimator through the shared leakage-resistant example path.
+    """Fit and score an estimator on the configured train/holdout split.
 
-    Student-owned estimators and trusted references use this same boundary so
-    that data partitioning and metric calculation do not silently differ.
+    Student-owned estimators and trusted references share this same boundary so
+    that partitioning, temporal/group isolation, and metrics stay consistent.
+
+    Parameters
+    ----------
+    dataset
+        Validated :class:`~dsm_project.contracts.ProjectDataset` containing
+        features, targets, and task declarations.
+    config
+        Project configuration governing split strategy and random seed.
+    task_name
+        Name of the supervised task key in ``dataset.tasks``.
+    estimator_name
+        Display label recorded on the returned :class:`ExperimentResult`.
+    estimator
+        Unfitted scikit-learn-compatible estimator or pipeline.
+
+    Returns
+    -------
+    ExperimentResult
+        Fitted estimator, held-out metric (RMSE for regression, balanced
+        accuracy for classification), and holdout predictions/observations.
+
+    Raises
+    ------
+    ValueError
+        If ``task_name`` is unknown or refers to an unsupervised task.
+    RuntimeError
+        If holdout evaluation produces a non-finite metric value.
     """
 
     try:
@@ -257,7 +328,29 @@ def fit_supervised_candidate(
     task_name: str,
     model_name: str,
 ) -> ExperimentResult:
-    """Fit one trusted reference candidate on the shared example split."""
+    """Construct, fit, and evaluate one standardized reference estimator.
+
+    Parameters
+    ----------
+    dataset
+        Validated :class:`~dsm_project.contracts.ProjectDataset`.
+    config
+        Project configuration governing split strategy and random seed.
+    task_name
+        Target supervised task key in ``dataset.tasks``.
+    model_name
+        Candidate key supported by :func:`available_models`.
+
+    Returns
+    -------
+    ExperimentResult
+        Evaluated candidate result tagged ``"reference:<model_name>"``.
+
+    Raises
+    ------
+    ValueError
+        If ``task_name`` or ``model_name`` is invalid for the task kind.
+    """
 
     try:
         task = dataset.tasks[task_name]

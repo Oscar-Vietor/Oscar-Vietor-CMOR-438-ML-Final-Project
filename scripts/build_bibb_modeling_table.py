@@ -15,7 +15,14 @@ from dsm_project.data.bibb_modeling import (
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse CLI options for constructing bibb_dazubi_modeling_table.csv."""
+    """Parse CLI arguments for building ``bibb_dazubi_modeling_table.csv``.
+
+    Returns
+    -------
+    argparse.Namespace
+        Parsed options ``states_csv``, ``output_csv``, ``summary_json``, and
+        ``exclude_lq_method_e``.
+    """
     parser = argparse.ArgumentParser(
         description=(
             "Build non-leaking BIBB DAZUBI modeling table with grouped train-only "
@@ -49,7 +56,13 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Generate the modeling CSV and print leakage-audit summary statistics."""
+    """Run the BIBB modeling-table build and print the JSON leakage audit.
+
+    Notes
+    -----
+    Writes the output CSV and audit summary under ``data/local/`` by default
+    (git-ignored) and calls :func:`write_bibb_modeling_table`.
+    """
     args = parse_args()
     written = write_bibb_modeling_table(
         states_csv_path=args.states_csv,

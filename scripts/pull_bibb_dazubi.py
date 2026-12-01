@@ -21,7 +21,20 @@ _FILE_EXT_RE = re.compile(r"\.(?:xlsx?|csv|zip|pdf)$", flags=re.IGNORECASE)
 
 
 def fetch_bytes(url: str, timeout: int) -> tuple[int, bytes]:
-    """Fetch raw bytes and HTTP status code from a URL."""
+    """Fetch raw bytes and HTTP status code from a URL.
+
+    Parameters
+    ----------
+    url
+        Target HTTP/HTTPS URL to request using :data:`HEADERS`.
+    timeout
+        Socket read timeout in seconds.
+
+    Returns
+    -------
+    tuple[int, bytes]
+        HTTP status code and response payload bytes (empty on HTTP errors).
+    """
 
     request = Request(url, headers=HEADERS)
     try:
@@ -32,7 +45,20 @@ def fetch_bytes(url: str, timeout: int) -> tuple[int, bytes]:
 
 
 def extract_dazubi_urls(index_html: str, base_url: str = BASE_URL) -> list[str]:
-    """Extract unique downloadable DAZUBI Excel/CSV/ZIP/PDF URLs from the BIBB page."""
+    """Extract unique downloadable DAZUBI Excel/CSV/ZIP/PDF URLs from BIBB HTML.
+
+    Parameters
+    ----------
+    index_html
+        HTML source retrieved from BIBB's DAZUBI landing page.
+    base_url
+        Base URL used to resolve relative hyperlinks.
+
+    Returns
+    -------
+    list[str]
+        Sorted list of unique absolute download URLs matching DAZUBI files.
+    """
 
     hrefs = re.findall(r"""href=["']([^"']+)["']""", index_html, flags=re.IGNORECASE)
     urls: set[str] = set()
@@ -45,7 +71,13 @@ def extract_dazubi_urls(index_html: str, base_url: str = BASE_URL) -> list[str]:
 
 
 def main() -> None:
-    """Download BIBB DAZUBI files into data/raw/de_bibb_dazubi and write provenance."""
+    """Download BIBB DAZUBI files into ``data/raw/de_bibb_dazubi`` and log manifest.
+
+    Raises
+    ------
+    RuntimeError
+        If the BIBB landing page does not return HTTP 200.
+    """
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 

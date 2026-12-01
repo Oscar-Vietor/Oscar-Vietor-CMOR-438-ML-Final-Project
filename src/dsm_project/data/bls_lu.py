@@ -45,7 +45,19 @@ DIMENSION_LABEL_COLUMNS: tuple[str, ...] = tuple(spec[3] for spec in LOOKUP_SPEC
 
 @dataclass(frozen=True, slots=True)
 class BLSLuBuildResult:
-    """Cleaned BLS lu tables and summary statistics from one pipeline run."""
+    """Cleaned BLS CPS Union Affiliation (``lu``) tables and build summary.
+
+    Attributes
+    ----------
+    series
+        Cleaned ``lu.series`` metadata joined with dimension and footnote text.
+    observations
+        Reconciled annual observation panel (``1983–2025``) with explicit
+        ``value_raw``, ``value_status``, and ``source_file`` provenance.
+    summary
+        Audit dictionary with row counts, year bounds, and footnote/suppression
+        totals.
+    """
 
     series: pd.DataFrame
     observations: pd.DataFrame
@@ -53,7 +65,18 @@ class BLSLuBuildResult:
 
 
 def clean_cell(value: str) -> str:
-    """Strip surrounding whitespace and remove control characters from a text cell."""
+    """Strip surrounding whitespace and remove control characters from a cell.
+
+    Parameters
+    ----------
+    value
+        Raw text token read from a BLS tab-delimited flat file.
+
+    Returns
+    -------
+    str
+        Cleaned string with control characters and edge whitespace removed.
+    """
 
     cleaned = _CONTROL_CHAR_RE.sub("", value)
     return cleaned.strip()
@@ -64,6 +87,25 @@ def parse_bls_tsv(path: Path) -> pd.DataFrame:
 
     Handles trailing empty tab fields (such as those in ``lu.periodicity``) and
     strips whitespace and control characters from every header and data cell.
+
+    Parameters
+    ----------
+    path
+        Path to a BLS ``lu.*`` tab-delimited flat file.
+
+    Returns
+    -------
+    pandas.DataFrame
+        DataFrame with ``string`` dtype across all columns so leading zeros in
+        dimension codes remain intact.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    ValueError
+        If the file is empty, has an invalid header, or contains non-empty
+        extra fields beyond the declared header width.
     """
 
     if not path.is_file():
@@ -124,7 +166,21 @@ def resolve_footnote_text(
     footnote_codes: str,
     footnote_map: dict[str, str],
 ) -> str:
-    """Resolve one or more footnote codes into human-readable descriptions."""
+    """Resolve BLS footnote code tokens into pipe-delimited descriptions.
+
+    Parameters
+    ----------
+    footnote_codes
+        Whitespace- or comma-delimited code string from ``lu.data.*`` or
+        ``lu.series``.
+    footnote_map
+        Mapping loaded from ``lu.footnote`` pairing codes to descriptions.
+
+    Returns
+    -------
+    str
+        Pipe-joined footnote descriptions (empty string when unannotated).
+    """
 
     cleaned = clean_cell(footnote_codes)
     if not cleaned:
@@ -137,7 +193,25 @@ def resolve_footnote_text(
 
 
 def load_and_enrich_series(raw_dir: Path) -> tuple[pd.DataFrame, dict[str, str]]:
-    """Parse ``lu.series`` and join all dimension and footnote lookup labels."""
+    """Parse ``lu.series`` and join all dimension and footnote lookup labels.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing ``lu.series`` and BLS ``lu.*`` lookup files.
+
+    Returns
+    -------
+    tuple[pandas.DataFrame, dict[str, str]]
+        Enriched series metadata DataFrame alongside the ``lu.footnote`` lookup
+        dictionary.
+
+    Raises
+    ------
+    ValueError
+        If duplicate ``series_id`` entries appear or expected dimension columns
+        are missing from ``lu.series``.
+    """
 
     series = parse_bls_tsv(raw_dir / "lu.series")
     if not series["series_id"].is_unique:
@@ -219,7 +293,26 @@ def _parse_data_file(path: Path, source_name: str) -> pd.DataFrame:
 def load_and_reconcile_observations(
     raw_dir: Path,
 ) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Load ``lu.data.1.AllData`` and ``lu.data.0.Current`` and reconcile keys."""
+    """Load ``lu.data.1.AllData`` and ``lu.data.0.Current`` and reconcile keys.
+
+    Deduplicates overlapping ``(series_id, year, period)`` keys by preferring
+    ``lu.data.0.Current`` and audits any value or footnote disagreements.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing raw BLS ``lu.data.*`` files.
+
+    Returns
+    -------
+    tuple[pandas.DataFrame, dict[str, int]]
+        Combined sorted observation DataFrame and reconciliation statistics.
+
+    Raises
+    ------
+    FileNotFoundError
+        If neither ``lu.data.1.AllData`` nor ``lu.data.0.Current`` exists.
+    """
 
     all_path = raw_dir / "lu.data.1.AllData"
     cur_path = raw_dir / "lu.data.0.Current"
@@ -279,7 +372,25 @@ def load_and_reconcile_observations(
 
 
 def build_clean_bls_lu(raw_dir: Path) -> BLSLuBuildResult:
-    """Build cleaned, joined BLS Union (lu) series and observation datasets."""
+    """Build cleaned, joined BLS Union (``lu``) series and observation tables.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing raw downloaded BLS ``lu.*`` flat files.
+
+    Returns
+    -------
+    BLSLuBuildResult
+        Enriched ``series`` table, observation-level ``observations`` join,
+        and audit ``summary`` metadata.
+
+    Raises
+    ------
+    ValueError
+        If observation rows reference ``series_id`` values absent from
+        ``lu.series`` or if observation keys duplicate after reconciliation.
+    """
 
     series, footnote_map = load_and_enrich_series(raw_dir)
     observations, reconciliation = load_and_reconcile_observations(raw_dir)
@@ -436,7 +547,21 @@ def write_clean_bls_lu(
     result: BLSLuBuildResult,
     out_dir: Path,
 ) -> dict[str, dict[str, Any]]:
-    """Write cleaned BLS lu CSVs and summary manifest to ``out_dir``."""
+    """Write cleaned BLS ``lu`` CSVs and SHA-256 ``summary.json`` to disk.
+
+    Parameters
+    ----------
+    result
+        Build output produced by :func:`build_clean_bls_lu`.
+    out_dir
+        Destination directory (typically git-ignored under ``data/finalized/``).
+
+    Returns
+    -------
+    dict[str, dict[str, Any]]
+        Artifact metadata mapping (paths, byte sizes, SHA-256 digests) for
+        ``observations_csv``, ``series_csv``, and ``summary_json``.
+    """
 
     out_dir.mkdir(parents=True, exist_ok=True)
     obs_path = out_dir / "lu_observations_clean.csv"
