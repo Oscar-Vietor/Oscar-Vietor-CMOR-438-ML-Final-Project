@@ -6,5 +6,6 @@ Add course algorithms here, then expose them through
 
 from dsm_project.algorithms.student.logistic import LogisticClassifier
 from dsm_project.algorithms.student.ridge import RidgeRegressor
+from dsm_project.algorithms.student.trees import DecisionTreeClassifier
 
-__all__ = ["LogisticClassifier", "RidgeRegressor"]
+__all__ = ["DecisionTreeClassifier", "LogisticClassifier", "RidgeRegressor"]
