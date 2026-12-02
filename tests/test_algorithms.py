@@ -62,6 +62,7 @@ def test_student_registry_exposes_only_explicit_implementations() -> None:
         "decision_tree_classifier",
         "kmeans",
         "logistic_regression",
+        "pca",
         "ridge_regression",
     )
     estimator = create_student_algorithm("batch_linear_regression", learning_rate=0.05)
