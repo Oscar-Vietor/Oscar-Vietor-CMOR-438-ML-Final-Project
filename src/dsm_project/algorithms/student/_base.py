@@ -19,6 +19,7 @@ class _StudentEstimatorBase:
     """Shared parameter and input-validation contract for student estimators."""
 
     _estimator_type: str | None = None
+    _requires_target: bool = True
 
     def __sklearn_is_fitted__(self) -> bool:
         """Return whether ``fit`` has populated learned state on this instance."""
@@ -32,7 +33,7 @@ class _StudentEstimatorBase:
             estimator_type=self._estimator_type,
             requires_fit=True,
             target_tags=SimpleNamespace(
-                required=True,
+                required=self._requires_target,
                 one_d_labels=False,
                 two_d_labels=False,
             ),
@@ -116,6 +117,7 @@ class _StudentClustererMixin(_StudentEstimatorBase):
     """Pure NumPy unsupervised clusterer mixin."""
 
     _estimator_type = "clusterer"
+    _requires_target = False
 
     def fit_predict(
         self,
@@ -131,6 +133,7 @@ class _StudentTransformerMixin(_StudentEstimatorBase):
     """Pure NumPy unsupervised transformer mixin."""
 
     _estimator_type = "transformer"
+    _requires_target = False
 
     def fit_transform(
         self,
