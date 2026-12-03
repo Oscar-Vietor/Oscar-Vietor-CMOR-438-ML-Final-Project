@@ -1,9 +1,18 @@
 """Integration tests for supervised and unsupervised experiment paths."""
 
-import numpy as np
+from pathlib import Path
 
-from dsm_project.config import load_config
-from dsm_project.contracts import TaskKind
+import numpy as np
+import pandas as pd
+import pytest
+
+from dsm_project.config import ProjectConfig, load_config
+from dsm_project.contracts import (
+    DatasetProvenance,
+    ProjectDataset,
+    TaskDefinition,
+    TaskKind,
+)
 from dsm_project.data import load_project_dataset
 from dsm_project.evaluation import comparison_table
 from dsm_project.experiments import (
@@ -89,3 +98,117 @@ def test_unsupervised_paths_do_not_require_targets_for_fitting() -> None:
     assert representation.coordinates.shape == (len(dataset.observations), 2)
     assert representation.components.shape == (2, len(representation.feature_names))
     assert 0.0 < representation.explained_variance_ratio.sum() <= 1.0
+
+
+def test_grouped_split_and_single_year_time_fallback(tmp_path: Path) -> None:
+    """Enforce zero group overlap when group_column is configured."""
+    rng = np.random.default_rng(438)
+    groups = np.repeat(["OccA", "OccB", "OccC", "OccD", "OccE", "OccF"], 3)
+    x1 = rng.normal(size=len(groups))
+    x2 = rng.normal(size=len(groups))
+    obs = pd.DataFrame(
+        {
+            "observation_id": [f"id_{i}" for i in range(len(groups))],
+            "reporting_year": 2025,
+            "occupation_name": groups,
+            "x1": x1,
+            "x2": x2,
+            "target": 2.0 * x1 - x2 + 10.0,
+        }
+    )
+    dataset = ProjectDataset(
+        observations=obs,
+        identifier="observation_id",
+        tasks={
+            "regression": TaskDefinition(
+                name="grouped reg",
+                kind=TaskKind.REGRESSION,
+                feature_columns=("x1", "x2"),
+                target_column="target",
+                metric="root_mean_squared_error",
+            )
+        },
+        provenance=DatasetProvenance("syn", "syn", "test", "row"),
+    )
+    config = ProjectConfig(
+        path=tmp_path / "configs" / "student.toml",
+        project={"name": "test"},
+        dataset={"adapter": "csv"},
+        tasks={},
+        split={
+            "random_state": 438,
+            "test_fraction": 0.25,
+            "group_column": "occupation_name",
+            "time_column": "reporting_year",
+        },
+    )
+
+    result = fit_supervised_candidate(
+        dataset, config, task_name="regression", model_name="linear_regression"
+    )
+    test_groups = set(obs.loc[result.holdout_features.index, "occupation_name"])
+    train_indices = obs.index.difference(result.holdout_features.index)
+    train_groups = set(obs.loc[train_indices, "occupation_name"])
+    assert train_groups
+    assert test_groups
+    assert train_groups.isdisjoint(test_groups)
+
+
+def test_temporal_split_prevents_future_lookahead(tmp_path: Path) -> None:
+    """Enforce chronological cutoff (max train time < min test time) on time series."""
+    obs = pd.DataFrame(
+        {
+            "observation_id": [f"row_{i}" for i in range(12)],
+            "year": [
+                2020, 2020, 2020,
+                2021, 2021, 2021,
+                2022, 2022, 2022,
+                2023, 2023, 2023,
+            ],
+            "x1": np.arange(12, dtype=float),
+            "target": np.arange(12, dtype=float) * 3.0,
+        }
+    )
+    dataset = ProjectDataset(
+        observations=obs,
+        identifier="observation_id",
+        tasks={
+            "regression": TaskDefinition(
+                name="temporal reg",
+                kind=TaskKind.REGRESSION,
+                feature_columns=("x1",),
+                target_column="target",
+                metric="root_mean_squared_error",
+            )
+        },
+        provenance=DatasetProvenance("syn", "syn", "test", "row"),
+    )
+    config = ProjectConfig(
+        path=tmp_path / "configs" / "student.toml",
+        project={"name": "test"},
+        dataset={"adapter": "csv"},
+        tasks={},
+        split={
+            "random_state": 438,
+            "test_fraction": 0.25,
+            "time_column": "year",
+        },
+    )
+    result = fit_supervised_candidate(
+        dataset, config, task_name="regression", model_name="linear_regression"
+    )
+    test_years = obs.loc[result.holdout_features.index, "year"]
+    train_years = obs.loc[obs.index.difference(result.holdout_features.index), "year"]
+    assert train_years.max() < test_years.min()
+
+    bad_config = ProjectConfig(
+        path=config.path,
+        project=config.project,
+        dataset=config.dataset,
+        tasks={},
+        split={"random_state": 438, "test_fraction": 0.25, "group_column": "missing"},
+    )
+    with pytest.raises(ValueError, match="Missing split group column"):
+        fit_supervised_candidate(
+            dataset, bad_config, task_name="regression", model_name="linear_regression"
+        )
