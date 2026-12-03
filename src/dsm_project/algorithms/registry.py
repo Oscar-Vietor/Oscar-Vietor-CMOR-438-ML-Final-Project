@@ -7,6 +7,7 @@ from typing import Any
 
 from dsm_project.algorithms.linear import BatchLinearRegressor
 from dsm_project.algorithms.student import (
+    DBSCAN,
     PCA,
     DecisionTreeClassifier,
     DecisionTreeRegressor,
@@ -16,6 +17,8 @@ from dsm_project.algorithms.student import (
     KNNClassifier,
     KNNRegressor,
     LogisticClassifier,
+    MLPClassifier,
+    MLPRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
     RidgeRegressor,
@@ -28,6 +31,7 @@ EstimatorFactory = Callable[..., Any]
 # this mapping.
 STUDENT_ALGORITHMS: dict[str, EstimatorFactory] = {
     "batch_linear_regression": BatchLinearRegressor,
+    "dbscan": DBSCAN,
     "decision_tree_classifier": DecisionTreeClassifier,
     "decision_tree_regressor": DecisionTreeRegressor,
     "gradient_boosting_classifier": GradientBoostingClassifier,
@@ -36,6 +40,8 @@ STUDENT_ALGORITHMS: dict[str, EstimatorFactory] = {
     "knn_classifier": KNNClassifier,
     "knn_regressor": KNNRegressor,
     "logistic_regression": LogisticClassifier,
+    "mlp_classifier": MLPClassifier,
+    "mlp_regressor": MLPRegressor,
     "pca": PCA,
     "random_forest_classifier": RandomForestClassifier,
     "random_forest_regressor": RandomForestRegressor,
