@@ -220,3 +220,75 @@ def test_temporal_split_prevents_future_lookahead(tmp_path: Path) -> None:
         fit_supervised_candidate(
             dataset, bad_config, task_name="regression", model_name="linear_regression"
         )
+
+
+def test_quality_guards_reject_non_finite_single_class_and_total_rows(
+    tmp_path: Path,
+) -> None:
+    """Verify supervised/unsupervised guards reject NaNs, single-class, totals."""
+    obs = pd.DataFrame(
+        {
+            "observation_id": ["a", "b", "c", "d", "e", "f"],
+            "grp": ["g1", "g1", "g2", "g2", "g3", "g3"],
+            "is_total_row": [True, False, False, False, False, False],
+            "x1": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "y_cls": [0, 0, 0, 0, 1, 1],
+        }
+    )
+    ds = ProjectDataset(
+        observations=obs,
+        identifier="observation_id",
+        tasks={
+            "classification": TaskDefinition(
+                name="cls",
+                kind=TaskKind.CLASSIFICATION,
+                feature_columns=("x1",),
+                target_column="y_cls",
+                metric="balanced_accuracy",
+            ),
+            "unsupervised": TaskDefinition(
+                name="unsup",
+                kind=TaskKind.UNSUPERVISED,
+                feature_columns=("x1",),
+                target_column=None,
+                metric="silhouette",
+            ),
+        },
+        provenance=DatasetProvenance("syn", "syn", "test", "row"),
+    )
+    cfg = ProjectConfig(
+        path=tmp_path / "configs" / "student.toml",
+        project={"name": "test"},
+        dataset={"adapter": "csv"},
+        tasks={},
+        split={"random_state": 0, "test_fraction": 0.35, "group_column": "grp"},
+    )
+
+    with pytest.raises(ValueError, match="aggregate is_total_row rows"):
+        run_clustering_example(ds, cfg, clusters=2)
+
+    ds_leaf = ProjectDataset(
+        observations=obs.assign(is_total_row=False),
+        identifier=ds.identifier,
+        tasks=ds.tasks,
+        provenance=ds.provenance,
+    )
+    # Seed 0 places g3 (the only class-1 group) in holdout -> train has <2 classes.
+    with pytest.raises(ValueError, match="<2 classes"):
+        fit_supervised_candidate(
+            ds_leaf, cfg, task_name="classification", model_name="logistic_regression"
+        )
+
+    obs_nan = obs.assign(is_total_row=False, x1=[1.0, np.nan, 3.0, 4.0, 5.0, 6.0])
+    ds_nan = ProjectDataset(
+        observations=obs_nan,
+        identifier=ds.identifier,
+        tasks=ds.tasks,
+        provenance=ds.provenance,
+    )
+    with pytest.raises(ValueError, match="missing or non-finite values"):
+        run_pca_example(ds_nan, components=1)
+    with pytest.raises(ValueError, match="missing or non-finite values"):
+        fit_supervised_candidate(
+            ds_nan, cfg, task_name="classification", model_name="logistic_regression"
+        )

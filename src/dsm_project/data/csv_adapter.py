@@ -29,7 +29,7 @@ class CSVProjectAdapter:
             raise FileNotFoundError(
                 f"Student data not found: {data_path}. See START_HERE.md."
             )
-        observations = pd.read_csv(data_path)
+        observations = pd.read_csv(data_path, encoding="utf-8-sig")
         feature_columns = tuple(config.dataset.get("feature_columns", ()))
         if not feature_columns:
             raise ValueError("dataset.feature_columns must be declared explicitly")

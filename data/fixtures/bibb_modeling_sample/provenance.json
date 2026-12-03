@@ -1,0 +1,20 @@
+{
+  "fixture_type": "constructed_ci_structural_sample",
+  "purpose": "Offline CI schema, encoding, grouped-split, and student-config verification for BIBB DAZUBI modeling pipeline",
+  "source_reference": "https://www.bibb.de/de/12129.php",
+  "license_note": "Constructed synthetic test records matching the cleaned BIBB DAZUBI state-occupation schema (not real observations; not evidence of model generalization).",
+  "files": [
+    {
+      "filename": "bibb_dazubi_states_sample.csv",
+      "encoding": "utf-8-sig",
+      "contains_umlauts": true,
+      "edge_cases_covered": [
+        "is_total_row=True aggregate exclusion",
+        "suppressed_min_cases target exclusion",
+        "lq_method_flag=E retention/exclusion option",
+        "nrw_part_time_2024_caution annotation",
+        "multi-state multi-occupation GroupShuffleSplit non-overlap"
+      ]
+    }
+  ]
+}

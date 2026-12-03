@@ -6,12 +6,15 @@ import hashlib
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+
+from dsm_project.data.bibb_dazubi import repair_mojibake
 
 LOGGER = logging.getLogger(__name__)
 
@@ -65,7 +68,7 @@ class BLSLuBuildResult:
 
 
 def clean_cell(value: str) -> str:
-    """Strip surrounding whitespace and remove control characters from a cell.
+    """Strip whitespace/control chars, normalize NFC, and repair mojibake.
 
     Parameters
     ----------
@@ -75,10 +78,11 @@ def clean_cell(value: str) -> str:
     Returns
     -------
     str
-        Cleaned string with control characters and edge whitespace removed.
+        Cleaned NFC string with control characters and edge whitespace removed.
     """
 
-    cleaned = _CONTROL_CHAR_RE.sub("", value)
+    repaired = unicodedata.normalize("NFC", repair_mojibake(value))
+    cleaned = _CONTROL_CHAR_RE.sub("", repaired)
     return cleaned.strip()
 
 
@@ -568,8 +572,8 @@ def write_clean_bls_lu(
     series_path = out_dir / "lu_series_clean.csv"
     summary_path = out_dir / "summary.json"
 
-    result.observations.to_csv(obs_path, index=False)
-    result.series.to_csv(series_path, index=False)
+    result.observations.to_csv(obs_path, index=False, encoding="utf-8-sig")
+    result.series.to_csv(series_path, index=False, encoding="utf-8-sig")
 
     artifacts: dict[str, dict[str, Any]] = {}
     for key, path in (

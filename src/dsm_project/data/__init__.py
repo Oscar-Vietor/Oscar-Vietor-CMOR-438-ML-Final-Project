@@ -3,6 +3,7 @@
 from dsm_project.data.bibb_dazubi import (
     BIBBDazubiBuildResult,
     build_clean_bibb_dazubi,
+    repair_mojibake,
     write_clean_bibb_dazubi,
 )
 from dsm_project.data.bibb_modeling import (
@@ -71,6 +72,7 @@ __all__ = [
     "parse_oa_grantee_report_html",
     "parse_us_apprenticeship_value",
     "read_xlsx_sheets_filtered",
+    "repair_mojibake",
     "write_bibb_modeling_table",
     "write_clean_bibb_dazubi",
     "write_clean_bls_lu",

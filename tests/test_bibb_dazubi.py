@@ -26,6 +26,7 @@ from dsm_project.data.bibb_dazubi import (
     normalize_occupation_name,
     parse_bibb_numeric,
     read_xlsx_sheets,
+    repair_mojibake,
     resolve_occupation_kldb,
     strip_jurisdiction_suffix,
     write_clean_bibb_dazubi,
@@ -463,3 +464,22 @@ def test_build_and_write_clean_bibb_dazubi_pipeline(tmp_path: Path) -> None:
     }
     summary_disk = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
     assert "2024_nrw_part_time_anomaly" in summary_disk["reporting_anomalies"]
+    nat_csv = out_dir / "bibb_dazubi_indicators_national_2025_clean.csv"
+    assert nat_csv.read_bytes()[:3] == b"\xef\xbb\xbf"
+
+
+def test_repair_mojibake_and_nfc_normalization() -> None:
+    """Verify UTF-8/CP1252 mojibake, NFD umlauts, and NBSP are normalized."""
+
+    assert repair_mojibake("VerkÃ¤ufer/-in") == "Verkäufer/-in"
+    assert repair_mojibake("Ã–ffentlicher Dienst") == "Öffentlicher Dienst"
+    assert repair_mojibake("Â§ 66 BBiG") == "§ 66 BBiG"
+    assert repair_mojibake("Verkäufer/-in") == "Verkäufer/-in"
+    assert repair_mojibake("Straßenbauer/in") == "Straßenbauer/in"
+    assert clean_text("Verka\u0308ufer\xad/-in\xa0") == "Verkäufer/-in"
+    assert clean_text("Verkäufer/\xa0-in") == "Verkäufer/ -in"
+    assert clean_text("VerkÃ¤ufer/-in") == "Verkäufer/-in"
+    with pytest.raises(ValueError, match="Non-finite BIBB numeric token"):
+        parse_bibb_numeric("inf")
+    with pytest.raises(ValueError, match="Non-finite BIBB numeric token"):
+        parse_bibb_numeric("NaN")

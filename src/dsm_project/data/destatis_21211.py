@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -521,6 +522,8 @@ def parse_destatis_value(
     try:
         numeric = float(normalized)
     except ValueError:
+        return DestatisParsedValue(raw_text, None, "unparsed_text", None)
+    if not math.isfinite(numeric):
         return DestatisParsedValue(raw_text, None, "unparsed_text", None)
 
     if integer_count:
@@ -1267,7 +1270,7 @@ def write_clean_destatis_21211(
     outputs_meta: dict[str, object] = {}
     for key, (filename, df) in table_frames.items():
         csv_path = out_path / filename
-        df.to_csv(csv_path, index=False, encoding="utf-8")
+        df.to_csv(csv_path, index=False, encoding="utf-8-sig")
         written[key] = csv_path
         outputs_meta[filename] = {
             "rows": int(len(df)),
