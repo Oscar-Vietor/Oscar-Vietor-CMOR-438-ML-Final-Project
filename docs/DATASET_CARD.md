@@ -32,7 +32,10 @@ This project integrates four finalized open-data pipelines stored locally under 
 
 - **Repository boundaries:** `data/raw/*`, `data/local/*`, `data/finalized/*`, `.env`, and `configs/student.toml` are ignored in `.gitignore`. Only `scripts/`, `src/dsm_project/data/`, `docs/`, `configs/*.example`, `data/fixtures/`, and offline `tests/` are tracked in Git.
 - **Credentials & PII:** None of the four public ingestion pipelines require credentials (optional GENESIS-Online REST env vars in `pull_destatis_21211.py` remain unused unless supplied locally and must never be committed). All datasets contain aggregate public statistics only, with upstream disclosure controls (multiples of 3, `<20` suppression, BLS `"-"`, DOL `-1`) preserved untouched.
-- **CI structural fixtures:** Offline tests run via committed structural fixtures (`data/fixtures/bls_lu_sample/` for `tests/test_bls_lu.py`) and deterministic in-memory `.xlsx` / HTML / JSON builders (`tests/test_bibb_dazubi.py`, `tests/test_destatis_21211.py`, `tests/test_us_apprenticeship.py`).
+- **CI structural fixtures:** Offline tests run via committed structural fixtures (`data/fixtures/bls_lu_sample/` for `tests/test_bls_lu.py`) and deterministic in-memory `.xlsx` / HTML / JSON builders (`tests/test_bibb_dazubi.py`, `tests/test_destatis_21211.py`, `tests/test_us_apprenticeship.py`). In addition, three constructed structural CI fixtures support offline notebook execution and CI validation without raw/local datasets (PR `#37`):
+  - `data/fixtures/bibb_dazubi_sample.csv` (BIBB DAZUBI `2025` state-occupation modeling-view structural sample for Notebooks 01, 02, and 04)
+  - `data/fixtures/us_unions_sample/lu_observations_sample.csv` (BLS `lu` state-level structural sample for Notebook 03)
+  - `data/fixtures/us_apprenticeship_sample/us_apprenticeship_state_panel_sample.csv` (U.S. DOL Apprenticeship state-panel structural sample for Notebook 03)
 
 ## Representativeness and limitations
 
