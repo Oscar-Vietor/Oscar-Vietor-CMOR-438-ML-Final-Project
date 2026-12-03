@@ -768,27 +768,37 @@ def build_clean_destatis_21211(
                     slot["source_workbook"] = wb_path.name
                     if header == TS_NEW_CONTRACTS_COLS:
                         _assign_metric_fields(
-                            slot, "neuabschluesse", rec["Neuabschluesse_Anzahl"],
+                            slot,
+                            "neuabschluesse",
+                            rec["Neuabschluesse_Anzahl"],
                             integer_count=True,
                         )
                     elif header == TS_TRAINEES_COLS:
                         _assign_metric_fields(
-                            slot, "auszubildende", rec["Auszubildende_Anzahl"],
+                            slot,
+                            "auszubildende",
+                            rec["Auszubildende_Anzahl"],
                             integer_count=True,
                         )
                     elif header == TS_TERMINATIONS_COLS:
                         _assign_metric_fields(
-                            slot, "loesungen", rec["Loesungen_Anzahl"],
+                            slot,
+                            "loesungen",
+                            rec["Loesungen_Anzahl"],
                             integer_count=True,
                         )
                     elif header == TS_TERM_RATE_COLS:
                         _assign_metric_fields(
-                            slot, "loesungsquote_pct", rec["Loesungsquote_Prozent"],
+                            slot,
+                            "loesungsquote_pct",
+                            rec["Loesungsquote_Prozent"],
                             integer_count=False,
                         )
                     elif header == TS_EXAMS_COLS:
                         _assign_metric_fields(
-                            slot, "pruefungen", rec["Pruefungen_Anzahl"],
+                            slot,
+                            "pruefungen",
+                            rec["Pruefungen_Anzahl"],
                             integer_count=True,
                         )
                         _assign_metric_fields(
@@ -819,7 +829,9 @@ def build_clean_destatis_21211(
                         wb_path.name,
                     )
                     _assign_metric_fields(
-                        slot, "neuabschluesse", rec["Neuabschluesse_Anzahl"],
+                        slot,
+                        "neuabschluesse",
+                        rec["Neuabschluesse_Anzahl"],
                         integer_count=True,
                     )
             elif header == BL_TRAINEES_COLS:
@@ -841,7 +853,9 @@ def build_clean_destatis_21211(
                         wb_path.name,
                     )
                     _assign_metric_fields(
-                        slot, "auszubildende", rec["Auszubildende_Anzahl"],
+                        slot,
+                        "auszubildende",
+                        rec["Auszubildende_Anzahl"],
                         integer_count=True,
                     )
             elif header == BL_TERMINATIONS_COLS:
@@ -864,7 +878,9 @@ def build_clean_destatis_21211(
                         wb_path.name,
                     )
                     _assign_metric_fields(
-                        slot, "loesungen", rec["Loesungen_Anzahl"],
+                        slot,
+                        "loesungen",
+                        rec["Loesungen_Anzahl"],
                         integer_count=True,
                     )
             elif header == BL_TERM_RATE_COLS:
@@ -881,7 +897,9 @@ def build_clean_destatis_21211(
                         wb_path.name,
                     )
                     _assign_metric_fields(
-                        slot, "loesungsquote_pct", rec["Loesungsquote_Prozent"],
+                        slot,
+                        "loesungsquote_pct",
+                        rec["Loesungsquote_Prozent"],
                         integer_count=False,
                     )
             elif header == BL_EXAMS_COLS:
@@ -900,7 +918,9 @@ def build_clean_destatis_21211(
                         wb_path.name,
                     )
                     _assign_metric_fields(
-                        slot, "pruefungen", rec["Pruefungen_Anzahl"],
+                        slot,
+                        "pruefungen",
+                        rec["Pruefungen_Anzahl"],
                         integer_count=True,
                     )
                     _assign_metric_fields(
@@ -958,22 +978,30 @@ def build_clean_destatis_21211(
                     )
                     if header == OCC_NEW_CONTRACTS_COLS:
                         _assign_metric_fields(
-                            slot, "neuabschluesse", rec["Neuabschluesse_Anzahl"],
+                            slot,
+                            "neuabschluesse",
+                            rec["Neuabschluesse_Anzahl"],
                             integer_count=True,
                         )
                     elif header == OCC_TRAINEES_COLS:
                         _assign_metric_fields(
-                            slot, "auszubildende", rec["Auszubildende_Anzahl"],
+                            slot,
+                            "auszubildende",
+                            rec["Auszubildende_Anzahl"],
                             integer_count=True,
                         )
                     elif header == OCC_TERMINATIONS_COLS:
                         _assign_metric_fields(
-                            slot, "loesungen", rec["Loesungen_Anzahl"],
+                            slot,
+                            "loesungen",
+                            rec["Loesungen_Anzahl"],
                             integer_count=True,
                         )
                     elif header == OCC_EXAMS_COLS:
                         _assign_metric_fields(
-                            slot, "pruefungen", rec["Pruefungen_Anzahl"],
+                            slot,
+                            "pruefungen",
+                            rec["Pruefungen_Anzahl"],
                             integer_count=True,
                         )
                         _assign_metric_fields(

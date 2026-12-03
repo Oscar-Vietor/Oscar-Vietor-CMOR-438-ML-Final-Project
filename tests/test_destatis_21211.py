@@ -37,17 +37,11 @@ def _col_letter(idx: int) -> str:
 
 def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
     """Write a lightweight, valid OOXML .xlsx workbook with inline strings."""
-    ooxml_office = (
-        "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    )
+    ooxml_office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     sheet_ct = (
-        "application/vnd.openxmlformats-officedocument."
-        "spreadsheetml.sheet.main+xml"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
     )
-    ws_ct = (
-        "application/vnd.openxmlformats-officedocument."
-        "spreadsheetml.worksheet+xml"
-    )
+    ws_ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
     rels_ct = "application/vnd.openxmlformats-package.relationships+xml"
     content_types = [
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -63,9 +57,7 @@ def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
     for idx, (sheet_name, rows) in enumerate(sheets.items(), start=1):
         rid = f"rId{idx}"
         part = f"worksheets/sheet{idx}.xml"
-        content_types.append(
-            f'<Override PartName="/xl/{part}" ContentType="{ws_ct}"/>'
-        )
+        content_types.append(f'<Override PartName="/xl/{part}" ContentType="{ws_ct}"/>')
         wb_sheets.append(
             f'<sheet name="{escape(sheet_name)}" sheetId="{idx}" r:id="{rid}"/>'
         )
@@ -86,7 +78,7 @@ def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
         sheet_xml_blobs[f"xl/{part}"] = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             f'<worksheet xmlns="{NS_MAIN}">'
-            f'<sheetData>{"".join(row_xml)}</sheetData>'
+            f"<sheetData>{''.join(row_xml)}</sheetData>"
             "</worksheet>"
         )
 
@@ -94,14 +86,14 @@ def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
     workbook_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<workbook xmlns="{NS_MAIN}" xmlns:r="{NS_REL}">'
-        f'<sheets>{"".join(wb_sheets)}</sheets>'
+        f"<sheets>{''.join(wb_sheets)}</sheets>"
         "</workbook>"
     )
     rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
     workbook_rels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         f'<Relationships xmlns="{rel_ns}">'
-        f'{"".join(wb_rels)}'
+        f"{''.join(wb_rels)}"
         "</Relationships>"
     )
     root_rels_xml = (
