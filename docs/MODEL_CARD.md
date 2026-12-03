@@ -25,8 +25,8 @@
   - *Regression:* `MeanRegressor` baseline, `LinearRegression` / `Ridge(solver="svd")`, `BatchLinearRegressor`, student `RidgeRegressor` (`"ridge_regression"`), depth-bounded `DecisionTreeRegressor` (`max_depth=4`), `RandomForestRegressor`, `GradientBoostingRegressor`, and `KNeighborsRegressor` / `SVR` (`MLPRegressor` excluded per [PRODUCT_CONTRACT.md](file:///c:/Users/Oscar/Desktop/cmor-ml/Oscar-Vietor-CMOR-438-ML-Final-Project/docs/PRODUCT_CONTRACT.md)).
   - *Classification:* `MajorityClassifier` baseline, `LogisticRegression`, `LinearSVC` / `RBF SVC`, student `LogisticClassifier` (`"logistic_regression"`), student `DecisionTreeClassifier` (`"decision_tree_classifier"`, `max_depth=4`), `RandomForestClassifier`, and `GradientBoostingClassifier`.
 - **Split boundary:** Grouped holdout (`GroupShuffleSplit` / `GroupKFold`) keyed on `group_column = "occupation_name"` (`test_fraction = 0.25`, `random_state = 438`) so identical occupations do not appear in both training and test sets. For longitudinal companions (`destatis_21211`, `us_unions`, `us_apprenticeship` restricted to `FY 2014–2021`), chronological forward splits (`time_column`) apply.
-- **Selection metric, uncertainty, & final-test status:** Regression selected via grouped-CV `root_mean_squared_error` (plus MAE / R²); classification via grouped-CV `ROC-AUC` / `balanced_accuracy` (plus PR-AUC / Brier) with `n = 1,000` occupation-cluster bootstrap confidence intervals.
-  - **Final-test opening date:** `2026-12-02` for Notebooks 01 & 02; pending for Notebooks 03 & 04.
+- **Selection metric, uncertainty, & final-test status:** Regression selected via grouped-CV `root_mean_squared_error` (plus MAE / R²); classification via grouped-CV `ROC-AUC` / `balanced_accuracy` (plus PR-AUC / Brier) with `n = 1,000` occupation-cluster bootstrap confidence intervals; unsupervised clustering via silhouette score and 20-seed pairwise `ARI` (`>= 0.80` stability target).
+  - **Final-test / execution status:** `2026-12-02` for Notebooks 01, 02, and 03; pending for Notebook 04.
 
 ## Evaluation
 
@@ -35,8 +35,10 @@
 - **Notebook 02 — BIBB DAZUBI 2025 Classification (`notebooks/02-bibb-dissolution-risk-classification.ipynb`, holdout `n = 490`, `57` unseen occupations, `18.78%` positive vs. `25.05%` train at train-only `q75 = 36.91%`):**
   - Student `LogisticClassifier` (`C = 0.01`, train-OOF-tuned `threshold = 0.25`) achieves `ROC-AUC = 0.760` (`[0.671, 0.837]`), `Balanced Accuracy = 0.701` (`[0.618, 0.774]`), `Recall = 66.3%`, `Precision = 37.0%`, and `F1 = 0.475` (`104` FP = `21.2%` of holdout sample, `31` FN = `6.3%`), vs. `MajorityClassifier` (`Balanced Accuracy = 0.500`, `F1 = 0.000`).
   - Student `DecisionTreeClassifier` (`max_depth = 4`, `min_samples_leaf = 20`) achieves `ROC-AUC = 0.752` (`[0.682, 0.815]`), `Balanced Accuracy = 0.605`, and `F1 = 0.354`.
-- **Notebook 03 — German Unsupervised Segmentation (planned):** BIBB DAZUBI `2025` (`KMeans` + `PCA`) with Destatis `21211` wage/dissolution context; inertia, silhouette, cluster stability (ARI), and PCA explained variance are **planned / pending notebook execution**.
-- **Notebook 04 — U.S. State-Level Unsupervised Clustering (planned):** BLS `lu` + U.S. DOL Apprenticeship state panel restricted strictly to `FY 2014–2021` (`KMeans` + `PCA`); inertia, silhouette, cluster stability (ARI), and PCA explained variance are **planned / pending notebook execution**.
+- **Notebook 03 — U.S. Unsupervised State Clustering (`notebooks/03-us-union-apprenticeship-clustering.ipynb`, `n = 51` jurisdictions, `p = 6` standardized features, `FY 2014–2021`):**
+  - Student `PCA` captures `63.28%` of variance in `PC1+PC2` (`40.67%` + `22.61%`) and `77.33%` in `PC1–PC3` (`2`-component reconstruction MSE `0.3672`), matching `sklearn.decomposition.PCA` to `1.665e-16` EVR max diff and `2.220e-15` projection max diff.
+  - Student `KMeans` achieves `20`-seed `ARI = 1.0000` (`silhouette = 0.2688`) at `K = 2` and `ARI = 0.8111 ± 0.1583` (`inertia = 182.170`, `silhouette = 0.2566`, `sk_ARI = 0.9477`) at `K = 3`, before degrading at `K = 4` (`ARI = 0.5959`); sensitivity check including `FY 2011–2021` drops `ARI` to `0.4942`, empirically confirming the `FY 2012–2013` metric-break exclusion; boundary states include `IN` (`sil = -0.1255`) and `NV` (`sil = -0.0938`).
+- **Notebook 04 — German Unsupervised Segmentation (`notebooks/04-bibb-occupation-tier-clustering.ipynb`, planned):** BIBB DAZUBI `2025` (`PCA` + `KMeans`) with Destatis `21211` wage/dissolution context; inertia, silhouette, cluster stability (ARI), and PCA explained variance are **planned / pending notebook execution**.
 
 ## Limitations and monitoring
 
