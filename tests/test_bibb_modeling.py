@@ -129,12 +129,8 @@ def test_observation_id_and_train_only_threshold_isolation() -> None:
     series_a = pd.Series([10.0, 20.0, 30.0, 40.0, 50.0, 500.0])
     series_b = pd.Series([10.0, 20.0, 30.0, 40.0, 50.0, 1.0])
     train_idx = np.array([0, 1, 2, 3, 4])
-    labels_a, thr_a = compute_train_only_binary_risk(
-        series_a, train_idx, quantile=0.75
-    )
-    labels_b, thr_b = compute_train_only_binary_risk(
-        series_b, train_idx, quantile=0.75
-    )
+    labels_a, thr_a = compute_train_only_binary_risk(series_a, train_idx, quantile=0.75)
+    labels_b, thr_b = compute_train_only_binary_risk(series_b, train_idx, quantile=0.75)
     assert thr_a == thr_b == pytest.approx(40.0)
     assert int(labels_a.iloc[5]) == 1
     assert int(labels_b.iloc[5]) == 0

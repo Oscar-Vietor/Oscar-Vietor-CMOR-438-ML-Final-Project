@@ -77,9 +77,7 @@ def make_bibb_observation_id(
     cleaned_state = re.sub(r"[^A-Za-z0-9]+", "_", ascii_state).strip("_").lower()
     state_slug = cleaned_state or "state"
     kldb_slug = kldb_raw if re.fullmatch(r"\d{5}", kldb_raw) else "unmapped"
-    digest = hashlib.sha1(
-        f"{year_str}|{state_raw}|{occ_raw}".encode()
-    ).hexdigest()[:10]
+    digest = hashlib.sha1(f"{year_str}|{state_raw}|{occ_raw}".encode()).hexdigest()[:10]
     return f"bibb_{year_str}_{state_slug}_{kldb_slug}_{digest}"
 
 
@@ -332,9 +330,7 @@ def write_bibb_modeling_table(
     """Read finalized BIBB state CSV, build modeling table, and write CSV + summary."""
     src_path = Path(states_csv_path)
     if not src_path.is_file():
-        raise FileNotFoundError(
-            f"Finalized BIBB state dataset not found: {src_path}"
-        )
+        raise FileNotFoundError(f"Finalized BIBB state dataset not found: {src_path}")
     raw_states = pd.read_csv(src_path, dtype={"kldb2010_5_code": "string"})
     result = build_bibb_modeling_table(
         raw_states,
