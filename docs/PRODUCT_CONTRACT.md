@@ -14,6 +14,15 @@
   - Causal claims about individual worker or apprentice behavior derived from state-, occupation-, or demographic-group aggregates (ecological fallacy).
   - Direct cross-country policy equivalence claims (e.g., equating U.S. `Joint Labor-Management` RAP share or CPS union density with German dual-apprenticeship statutory coverage, *Betriebsräte*, or *Tarifbindung*).
 
+## 4-Notebook case-study architecture
+
+1. **Notebook 01 (`notebooks/01-bibb-dissolution-rate-regression.ipynb`):** German BIBB DAZUBI `2025` supervised regression predicting `early_termination_rate_lq_pct` (percentage points) across unseen training occupations (`occupation_name` grouped splits, zero group overlap) with student `RidgeRegressor` (`alpha = 56.23`, `StandardScaler`).
+2. **Notebook 02 (`notebooks/02-bibb-dissolution-risk-classification.ipynb`):** German BIBB DAZUBI `2025` supervised binary classification predicting `high_dissolution_risk` (train-only `q75 = 36.91%` cutoff) across unseen training occupations (`occupation_name` grouped splits) with student `LogisticClassifier` and `DecisionTreeClassifier`.
+3. **Notebook 03 (planned):** German unsupervised learning (`KMeans` + `PCA`) examining occupation-tier structural segmentation on BIBB DAZUBI `2025` (testing Protsch & Solga 2016 four-tier stratification) with Destatis `21211` wage/dissolution context.
+4. **Notebook 04 (planned):** U.S. state-level unsupervised learning (`KMeans` + `PCA`) combining BLS CPS Union Affiliation (`lu`) state rates and the U.S. DOL Apprenticeship state panel restricted strictly to `FY 2014–2021` (excluding `FY 2012–2013` due to the `active_during_period` vs. `active_end_of_period` metric break).
+
+> **Cross-country guardrail:** U.S. and German datasets are analyzed in separate notebooks as complementary institutional lenses and are **never** pooled into a single feature matrix or treated as equivalent measures.
+
 ## Dataset suite
 
 All four datasets are acquired and standardized reproducibly via `scripts/` and `src/dsm_project/data/`, keeping raw and finalized outputs local and git-ignored under `data/raw/` and `data/finalized/`.
@@ -25,7 +34,7 @@ All four datasets are acquired and standardized reproducibly via `scripts/` and 
 | `de_destatis_21211` | Destatis *Statistische Berichte* EVAS `21211` (`21103002{3,4,5}7005.xlsx` + `berufliche-bildung.pdf`); Destatis attribution notice | Sector time series (`819` rows), exams/instructors (`4,408`), `Bundesland` panel (`3,146`), 5-digit `KldB 2010` panel (`8,542`); full BBiG/HwO census | `2013–2025` time series (`loesungsquote_pct` from `2014`); `2023–2025` state & occupation panels | Regression/classification on `loesungsquote_pct`, `verguetung_median_eur`, `pruefungs_erfolgsquote_pct`; state/KldB clustering | BStatG § 16 multiples-of-3 rounding (`74,046/74,046` count cells verified); random `"divers"`/`"ohne Angabe"` gender reassignment; `Ausbildungsbereich` follows chamber jurisdiction (undercounts Public Service & Liberal Professions); `X` locked cells (`170`); `not_in_source_table` (`18,512`, e.g., wages only for `Insgesamt` nationality); pre-2021 definition breaks. |
 | `us_apprenticeship` | U.S. DOL ETA (`dol.gov/.../statistics/2011..2021`) + `OA_Grantee_Report_7.11.25.html` (`apprenticeship.gov`); public U.S. government data | `national_timeseries` (`239` rows across `national_total`, `usmap_military`, `federal_workload_rapids`), `state_panel` (`583`), `federal_breakdowns` (`471`), `oa_grantee_performance` (`61`) | `FY 2001–2021` annual HTML series; `PY 2023 / Q2 2024` OA Grantee report (`2025`) | Exploratory state/program-type trend modeling (`Joint Labor-Management` union vs. `Employer Only`) and grant-cohort evaluation | Interactive `apprenticeship.gov` Tableau previews disable CSV export (`allowDataAccess: false`); Federal breakdowns exclude aggregate-only SAA states (~12–25 states depending on year); `FY 2012–2013` state tables measure `active_during_period` (`104` rows) vs. year-end stock (`479` rows); `-1` encodes PII wage/rate suppression (`suppressed_pii`) in Grantee JSON. |
 
-`TO BE VERIFIED`: Exact modeling-table view columns, engineered lag features, and final risk-threshold percentiles across candidate feature subsets will be verified when the task-specific feature builder is finalized under `src/dsm_project/data/`.
+The BIBB DAZUBI `2025` supervised modeling view (`src/dsm_project/data/bibb_modeling.py`, `data/local/bibb_dazubi_modeling_table.csv`) retains `1,923` non-total, non-suppressed state-occupation rows (`227` occupations across `16` Bundesländer), partitioned by `occupation_name` into `1,433` training rows (`170` occupations) and `490` holdout rows (`57` unseen occupations) with zero group overlap.
 
 ## Task-algorithm matrix
 
