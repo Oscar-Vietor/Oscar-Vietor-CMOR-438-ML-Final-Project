@@ -472,7 +472,11 @@ def write_bibb_modeling_table(
     src_path = Path(states_csv_path)
     if not src_path.is_file():
         raise FileNotFoundError(f"Finalized BIBB state dataset not found: {src_path}")
-    raw_states = pd.read_csv(src_path, dtype={"kldb2010_5_code": "string"})
+    raw_states = pd.read_csv(
+        src_path,
+        dtype={"kldb2010_5_code": "string"},
+        encoding="utf-8-sig",
+    )
     result = build_bibb_modeling_table(
         raw_states,
         exclude_lq_method_e=exclude_lq_method_e,
@@ -480,7 +484,7 @@ def write_bibb_modeling_table(
 
     out_csv = Path(output_csv_path)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    result.modeling_table.to_csv(out_csv, index=False, encoding="utf-8")
+    result.modeling_table.to_csv(out_csv, index=False, encoding="utf-8-sig")
     written: dict[str, Path] = {"modeling_table": out_csv}
 
     if summary_json_path is not None:

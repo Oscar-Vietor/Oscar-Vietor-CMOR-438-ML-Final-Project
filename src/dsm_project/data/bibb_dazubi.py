@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
@@ -20,6 +21,20 @@ _XLSX_NS = {
 }
 _COL_REF_RE = re.compile(r"^([A-Z]+)")
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+_CONTINUATION_CHARS = "".join(
+    sorted(
+        {
+            bytes([b]).decode("latin-1")
+            for b in range(0x80, 0xC0)
+        }
+        | {
+            bytes([b]).decode("cp1252", errors="ignore")
+            for b in range(0x80, 0xC0)
+        }
+        - {""}
+    )
+)
+_MOJIBAKE_RE = re.compile(rf"[ÃÂ][{re.escape(_CONTINUATION_CHARS)}]")
 _FOOTNOTE_PREFIXES = ("1 ", "2 ", "3 ", "4 ", "Quelle:", "*")
 
 INDICATORS_WORKBOOK = (
@@ -91,8 +106,35 @@ class BIBBDazubiBuildResult:
     summary: dict[str, Any]
 
 
+def repair_mojibake(value: str) -> str:
+    """Repair UTF-8 text accidentally decoded as CP1252 or Latin-1.
+
+    Parameters
+    ----------
+    value
+        Input string possibly containing mojibake sequences such as
+        ``"VerkÃ¤ufer/-in"`` or ``"Ã–ffentlicher Dienst"``.
+
+    Returns
+    -------
+    str
+        Repaired UTF-8 text when CP1252/Latin-1 re-decoding succeeds, or the
+        original string unchanged when no valid mojibake sequence is found.
+    """
+
+    if not _MOJIBAKE_RE.search(value):
+        return value
+    for legacy_encoding in ("cp1252", "latin-1"):
+        try:
+            repaired = value.encode(legacy_encoding).decode("utf-8")
+        except UnicodeError:
+            continue
+        return repaired
+    return value
+
+
 def clean_text(value: str) -> str:
-    """Normalize internal whitespace and strip control characters from text.
+    """Normalize whitespace, Unicode NFC form, and strip control/mojibake defects.
 
     Parameters
     ----------
@@ -102,10 +144,13 @@ def clean_text(value: str) -> str:
     Returns
     -------
     str
-        Trimmed single-space-normalized string without control characters.
+        Trimmed single-space-normalized NFC string without control characters
+        or UTF-8/CP1252 mojibake sequences.
     """
 
-    without_ctrl = _CONTROL_CHAR_RE.sub("", value)
+    repaired = repair_mojibake(value).replace("\xa0", " ").replace("\xad", "")
+    normalized = unicodedata.normalize("NFC", repaired)
+    without_ctrl = _CONTROL_CHAR_RE.sub("", normalized)
     return re.sub(r"\s+", " ", without_ctrl).strip()
 
 
@@ -854,7 +899,7 @@ def write_clean_bibb_dazubi(
     artifacts: dict[str, dict[str, Any]] = {}
     for key, filename, frame in outputs_spec:
         path = out_dir / filename
-        frame.to_csv(path, index=False)
+        frame.to_csv(path, index=False, encoding="utf-8-sig")
         payload = path.read_bytes()
         artifacts[key] = {
             "path": path.as_posix(),

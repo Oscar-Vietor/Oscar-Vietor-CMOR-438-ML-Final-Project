@@ -28,6 +28,8 @@ def test_clean_cell_strips_whitespace_and_control_chars() -> None:
 
     assert clean_cell("  \x00LUU0202851800\x0b\t ") == "LUU0202851800"
     assert clean_cell("\x1f6.2\x7f") == "6.2"
+    assert clean_cell("VerkÃ¤ufer/-in") == "Verkäufer/-in"
+    assert clean_cell("Verka\u0308ufer/-in") == "Verkäufer/-in"
 
 
 def test_parse_bls_tsv_handles_trailing_tabs_and_preserves_codes() -> None:
@@ -147,7 +149,8 @@ def test_build_and_write_clean_bls_lu_outputs_artifacts(tmp_path: Path) -> None:
 
     summary_disk = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
     assert summary_disk["outputs"]["observations_csv"]["sha256"]
-    cleaned = pd.read_csv(out_dir / "lu_observations_clean.csv")
+    assert (out_dir / "lu_observations_clean.csv").read_bytes()[:3] == b"\xef\xbb\xbf"
+    cleaned = pd.read_csv(out_dir / "lu_observations_clean.csv", encoding="utf-8-sig")
     assert "unin_text" in cleaned.columns
     assert "footnote_text" in cleaned.columns
     assert len(cleaned) == 5

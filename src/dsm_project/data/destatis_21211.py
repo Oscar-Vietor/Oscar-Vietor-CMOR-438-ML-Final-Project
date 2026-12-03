@@ -1267,7 +1267,7 @@ def write_clean_destatis_21211(
     outputs_meta: dict[str, object] = {}
     for key, (filename, df) in table_frames.items():
         csv_path = out_path / filename
-        df.to_csv(csv_path, index=False, encoding="utf-8")
+        df.to_csv(csv_path, index=False, encoding="utf-8-sig")
         written[key] = csv_path
         outputs_meta[filename] = {
             "rows": int(len(df)),
