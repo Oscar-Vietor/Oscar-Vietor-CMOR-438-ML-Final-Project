@@ -16,7 +16,7 @@ from sklearn.ensemble import (
 )
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.metrics import balanced_accuracy_score, root_mean_squared_error
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.neural_network import MLPClassifier, MLPRegressor
 from sklearn.pipeline import make_pipeline
@@ -122,6 +122,76 @@ def _candidate(model_name: str, kind: TaskKind, seed: int) -> BaseEstimator:
     return make_pipeline(StandardScaler(), estimator)
 
 
+def _split_indices(
+    observations: pd.DataFrame,
+    config: ProjectConfig,
+    task_kind: TaskKind,
+    targets: pd.Series,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Split observations by time_column, group_column, or stratified fallback."""
+
+    test_fraction = float(config.split["test_fraction"])
+    seed = int(config.split.get("random_state", 438))
+
+    time_col = config.split.get("time_column")
+    if time_col:
+        time_col_name = str(time_col)
+        if time_col_name not in observations:
+            raise ValueError(f"Missing split time column: {time_col_name}")
+        if observations[time_col_name].isna().any():
+            raise ValueError(
+                f"Split time column {time_col_name!r} contains missing values"
+            )
+        unique_times = np.sort(observations[time_col_name].unique())
+        if len(unique_times) >= 2:
+            n_rows = len(observations)
+            best_cutoff = unique_times[0]
+            best_diff = float("inf")
+            for cutoff in unique_times[:-1]:
+                test_rows = int((observations[time_col_name] > cutoff).sum())
+                if test_rows == 0 or test_rows == n_rows:
+                    continue
+                diff = abs((test_rows / n_rows) - test_fraction)
+                if diff < best_diff:
+                    best_diff = diff
+                    best_cutoff = cutoff
+            train_mask = observations[time_col_name] <= best_cutoff
+            return np.flatnonzero(train_mask), np.flatnonzero(~train_mask)
+
+    group_col = config.split.get("group_column")
+    if group_col:
+        group_col_name = str(group_col)
+        if group_col_name not in observations:
+            raise ValueError(f"Missing split group column: {group_col_name}")
+        if observations[group_col_name].isna().any():
+            raise ValueError(
+                f"Split group column {group_col_name!r} contains missing values"
+            )
+        if observations[group_col_name].nunique() < 2:
+            raise ValueError(
+                f"Split group column {group_col_name!r} requires at least two groups"
+            )
+        splitter = GroupShuffleSplit(
+            n_splits=1,
+            test_size=test_fraction,
+            random_state=seed,
+        )
+        train_idx, test_idx = next(
+            splitter.split(observations, groups=observations[group_col_name])
+        )
+        return np.asarray(train_idx, dtype=int), np.asarray(test_idx, dtype=int)
+
+    indices = np.arange(len(observations))
+    stratify: Any = targets if task_kind is TaskKind.CLASSIFICATION else None
+    train_idx, test_idx = train_test_split(
+        indices,
+        test_size=test_fraction,
+        random_state=seed,
+        stratify=stratify,
+    )
+    return np.asarray(train_idx, dtype=int), np.asarray(test_idx, dtype=int)
+
+
 def evaluate_supervised_estimator(
     dataset: ProjectDataset,
     config: ProjectConfig,
@@ -145,15 +215,16 @@ def evaluate_supervised_estimator(
 
     features = dataset.observations.loc[:, task.feature_columns]
     targets = dataset.observations.loc[:, task.target_column]
-    seed = int(config.split.get("random_state", 438))
-    stratify: Any = targets if task.kind is TaskKind.CLASSIFICATION else None
-    train_x, test_x, train_y, test_y = train_test_split(
-        features,
+    train_idx, test_idx = _split_indices(
+        dataset.observations,
+        config,
+        task.kind,
         targets,
-        test_size=float(config.split["test_fraction"]),
-        random_state=seed,
-        stratify=stratify,
     )
+    train_x = features.iloc[train_idx]
+    test_x = features.iloc[test_idx]
+    train_y = targets.iloc[train_idx]
+    test_y = targets.iloc[test_idx]
     estimator.fit(train_x, train_y)
     predictions = estimator.predict(test_x)
     if task.kind is TaskKind.REGRESSION:
