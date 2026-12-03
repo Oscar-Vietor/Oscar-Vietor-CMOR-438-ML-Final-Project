@@ -1,49 +1,80 @@
 # Product contract
 
-Replace instructional text with project-specific claims before the proposal
-milestone.
-
 ## Users and decisions
 
-Identify the intended users, the investigations or decisions the product
-supports, and decisions it must not automate.
+- **Intended users:** Labor-market policy analysts, vocational-education and workforce-development researchers, and CMOR 438 / INDE 577 reviewers examining macro-level structural relationships in U.S. unionization/registered apprenticeships and German dual vocational education and training (VET).
+- **Supported investigations and analytical decisions:**
+  1. **Regression:** Estimating continuous group-level outcomes such as German premature contract dissolution rates (`early_termination_rate_lq_pct` in BIBB DAZUBI / `loesungsquote_pct` in Destatis `21211`), exam pass rates (`success_rate_eq1_pct` / `pruefungs_erfolgsquote_pct`), or U.S. state/group union density and completion-to-active ratios using strictly pre-outcome structural, demographic, compensation, and prior-period features.
+  2. **Classification:** Flagging occupations, chamber jurisdictions, or state-year cells in elevated-risk tiers (e.g., top-quartile contract dissolution rate `LQ` or stagnant/declining completion tiers), using risk thresholds computed solely on development/training splits while preserving suppressed/rounded status markers (`*`, `.`, `X`, `-`, `-1`).
+     - *False-positive consequence:* Directing preventive advising or employer-support audits toward a training occupation or jurisdiction that is actually stable (moderate resource-allocation cost).
+     - *False-negative consequence:* Failing to identify high-attrition training cohorts where apprentices face elevated contract-dissolution risk without early support (higher programmatic cost).
+  3. **Unsupervised learning:** Identifying recurring occupational, sectoral, and regional profiles across German dual VET indicators (`KldB 2010` / `Bundesland`) and separately across U.S. union/apprenticeship series after filtering macro `"Insgesamt"` / total rows and standardizing unit-consistent within-country features.
+- **Decisions this system must NEVER automate:**
+  - Individual hiring, apprentice selection, admission, termination, promotion, or compensation decisions.
+  - Causal claims about individual worker or apprentice behavior derived from state-, occupation-, or demographic-group aggregates (ecological fallacy).
+  - Direct cross-country policy equivalence claims (e.g., equating U.S. `Joint Labor-Management` RAP share or CPS union density with German dual-apprenticeship statutory coverage, *Betriebsräte*, or *Tarifbindung*).
+
+## 4-Notebook case-study architecture
+
+1. **Notebook 01 (`notebooks/01-bibb-dissolution-rate-regression.ipynb`, Draft PR `#28`, Closes `#27`/`#29`):** German BIBB DAZUBI `2025` supervised regression predicting `early_termination_rate_lq_pct` (percentage points) across unseen training occupations (`occupation_name` grouped splits, zero group overlap) with student `RidgeRegressor` (`"ridge_regression"`, `alpha = 56.23`, `StandardScaler`).
+2. **Notebook 02 (`notebooks/02-bibb-dissolution-risk-classification.ipynb`, Draft PR `#31`, Closes `#30`):** German BIBB DAZUBI `2025` supervised binary classification predicting `high_dissolution_risk` (train-only `q75 = 36.91%` cutoff) across unseen training occupations (`occupation_name` grouped splits) with student `LogisticClassifier` (`"logistic_regression"`) and student `DecisionTreeClassifier` (`"decision_tree_classifier"`).
+3. **Notebook 03 (`notebooks/03-us-union-apprenticeship-clustering.ipynb`, Draft PR `#33`, Closes `#32`):** U.S. state-level unsupervised learning (`PCA` `"pca"` + `KMeans` `"kmeans"`) profiling the 50 U.S. states and Washington, D.C. (`n = 51`, `p = 6`) across BLS CPS Union Affiliation (`lu`) state rates and the U.S. DOL Apprenticeship state panel restricted strictly to `FY 2014–2021` (excluding `FY 2012–2013` due to the `active_during_period` vs. `active_end_of_period` metric break).
+4. **Notebook 04 (`notebooks/04-bibb-occupation-tier-clustering.ipynb`, Draft PR `#35`, Closes `#34`):** German unsupervised learning (`PCA` `"pca"` + `KMeans` `"kmeans"`) profiling German dual-training occupations (`n = 227` unique `occupation_name` profiles aggregated from `1,923` complete state-occupation rows in `bibb_dazubi_modeling_table.csv`, `p = 6` pre-outcome entrant shares, with realization targets strictly held out for post-hoc evaluation) to test Protsch & Solga's (2016) four-tier occupational stratification.
+
+> **Cross-country guardrail:** U.S. (voluntary RAPIDS/SAA) and German (statutory BBiG/HwO) datasets are analyzed in separate notebooks as complementary institutional lenses and are **never** pooled into a single feature matrix or treated as equivalent measures.
 
 ## Dataset suite
 
-For each dataset, record its source, license, observational unit, sampling
-process, time boundary, feature availability, target or unsupervised question,
-and known representativeness limits.
+All four datasets are acquired and standardized reproducibly via `scripts/` and `src/dsm_project/data/`, keeping raw and finalized outputs local and git-ignored under `data/raw/` and `data/finalized/`.
+
+| Dataset key | Source & license | Observational unit & sample | Time boundary | Primary targets / unsupervised role | Key representativeness & measurement limits |
+| --- | --- | --- | --- | --- | --- |
+| `us_unions` | BLS CPS Union Affiliation (`lu.*`), `download.bls.gov`; public U.S. federal data (`TO BE VERIFIED`: exact BLS ToS notice) | `(series_id, year, period)` annual average CPS aggregate (`32,423` obs rows, `1,241` series) for civilian wage & salary workers 16+ | `1983–2025` (`A01`); `lu.data.0.Current` starts `1995` (`32,147` rows) | Regression on union coverage/density or median weekly earnings (`earn_code="01"`); unsupervised state/occupation clustering | Self-employed excluded; `203` `"-" ` cells suppressed (`footnote_codes="7"`); `1983–1999` exclude agriculture (footnote `5`, `102` rows); `2025` is an 11-month average excluding Oct 2025 shutdown (footnote `11`, `1,213` rows); `lu.series` mixes totals (`0000`/`00`), counts, rates, and USD. |
+| `de_bibb_dazubi` | BIBB DAZUBI (`bibb.de/de/12129.php`); **CC BY-SA 4.0** | National occupation (`333` rows), `Bundesland × occupation` (`3,789` rows), KldB crosswalk (`2,005`), foreign share (`18` rows); statutory BBiG/HwO contract census | `2025` cross-section (`LQ` spans `Year_0`–`Year_-3` cohorts); foreign series `2008–2025` | Regression/classification on `early_termination_rate_lq_pct` and `success_rate_eq1_pct`/`eq2_pct`; occupation/state clustering | Counts rounded to multiples of 3; `<20` base rates suppressed (`"*"`: `614` national, `18,557` state cells); `is_total_row` (`"Insgesamt"`) present; `2024` NRW MFA part-time anomaly (`1,726` / `>86%` erroneous coding); excludes school-based nursing/care outside BBiG/HwO. |
+| `de_destatis_21211` | Destatis *Statistische Berichte* EVAS `21211` (`21103002{3,4,5}7005.xlsx` + `berufliche-bildung.pdf`); Destatis attribution notice | Sector time series (`819` rows), exams/instructors (`4,408`), `Bundesland` panel (`3,146`), 5-digit `KldB 2010` panel (`8,542`); full BBiG/HwO census | `2013–2025` time series (`loesungsquote_pct` from `2014`); `2023–2025` state & occupation panels | Regression/classification on `loesungsquote_pct`, `verguetung_median_eur`, `pruefungs_erfolgsquote_pct`; state/KldB clustering | BStatG § 16 multiples-of-3 rounding (`74,046/74,046` count cells verified); random `"divers"`/`"ohne Angabe"` gender reassignment; `Ausbildungsbereich` follows chamber jurisdiction (undercounts Public Service & Liberal Professions); `X` locked cells (`170`); `not_in_source_table` (`18,512`, e.g., wages only for `Insgesamt` nationality); pre-2021 definition breaks. |
+| `us_apprenticeship` | U.S. DOL ETA (`dol.gov/.../statistics/2011..2021`) + `OA_Grantee_Report_7.11.25.html` (`apprenticeship.gov`); public U.S. government data | `national_timeseries` (`239` rows across `national_total`, `usmap_military`, `federal_workload_rapids`), `state_panel` (`583`), `federal_breakdowns` (`471`), `oa_grantee_performance` (`61`) | `FY 2001–2021` annual HTML series; `PY 2023 / Q2 2024` OA Grantee report (`2025`) | Exploratory state/program-type trend modeling (`Joint Labor-Management` union vs. `Employer Only`) and grant-cohort evaluation | Interactive `apprenticeship.gov` Tableau previews disable CSV export (`allowDataAccess: false`); Federal breakdowns exclude aggregate-only SAA states (~12–25 states depending on year); `FY 2012–2013` state tables measure `active_during_period` (`104` rows) vs. year-end stock (`479` rows); `-1` encodes PII wage/rate suppression (`suppressed_pii`) in Grantee JSON. |
+
+The BIBB DAZUBI `2025` supervised modeling view (`src/dsm_project/data/bibb_modeling.py`, `data/local/bibb_dazubi_modeling_table.csv`) retains `1,923` non-total, non-suppressed state-occupation rows (`227` occupations across `16` Bundesländer), partitioned by `occupation_name` into `1,433` training rows (`170` occupations) and `490` holdout rows (`57` unseen occupations) with zero group overlap.
 
 ## Task-algorithm matrix
 
 | Course family | Project task | Applicable? | Mathematical justification | Evidence |
 | --- | --- | --- | --- | --- |
-| Linear regression | | | | |
-| Logistic regression | | | | |
-| Nearest neighbors | | | | |
-| Support vector machines and kernels | | | | |
-| Decision trees | | | | |
-| Ensembles | | | | |
-| Neural networks | | | | |
-| Clustering | | | | |
-| Dimensionality reduction | | | | |
-
-Mark exclusions explicitly. Forcing an algorithm onto an incompatible target
-does not demonstrate breadth.
+| Linear regression | Regression | **Yes (Primary baseline)** | Fits an affine conditional expectation minimizing squared error over standardized structural percentages/rates; transparent slope signs and Ridge/L2 regularization handle correlated demographic/schooling shares without exploding on modest aggregate sample sizes. | Development RMSE / MAE / R², residual diagnostics, coefficient stability across CV folds. |
+| Logistic regression | Classification | **Yes (Primary baseline)** | Models log-odds of elevated dissolution-risk tier linearly in standardized predictors with calibrated probabilities well suited for unequal class prevalence and decision-threshold sensitivity analysis. | Development Balanced Accuracy, PR-AUC, Brier calibration, confusion-matrix error rates. |
+| Nearest neighbors (`k-NN`) | Regression & Classification | **Yes (Secondary, bounded)** | Non-parametric local averaging adapts to nonlinear occupation/state pockets under Euclidean distance after `StandardScaler`, but breaks down in high-dimensional one-hot sector spaces and risks group-identity leakage without grouped splits. | Comparison against linear & tree baselines on strictly continuous low-dimensional features. |
+| Support vector machines and kernels | Classification & Regression | **Yes (Secondary)** | Margin maximization with linear (`LinearSVC`) or RBF kernels separates non-linear tier boundaries cleanly on standardized `n ~ 300–4,000` aggregate tables, at the cost of opaque weights and sensitivity to kernel bandwidth (`C`, `gamma`). | Cross-validated Balanced Accuracy / PR-AUC vs. Logistic Regression; RBF stability under perturbation. |
+| Decision trees | Regression & Classification | **Yes (Primary interpretable)** | Axis-aligned recursive partitioning captures conditional interactions (e.g., chamber jurisdiction × prior-schooling share) natively; capping depth (`max_depth <= 4`) limits variance on small/rounded aggregate counts. | Tree rules audit, depth-sensitivity curve, out-of-fold RMSE / Balanced Accuracy. |
+| Ensembles (`RandomForest`, `GradientBoosting`) | Regression & Classification | **Yes (Primary non-linear)** | Bagging and stagewise additive trees reduce single-tree variance and handle mixed continuous/jurisdiction signals cleanly on tabular panels, provided grouped/temporal splits block memorization of occupation or state IDs. | Out-of-fold improvement over linear & single-tree models plus permutation-importance leakage audit. |
+| Neural networks (`MLP`) | Regression & Classification | **Excluded (with justification)** | Multi-layer perceptrons lack inductive bias for small/moderate (`n ~ 300–3,700`) aggregate tabular panels; backpropagated dense weights easily overfit multiple-of-3 rounding noise and yield poorly calibrated probabilities compared to regularized linear models and tree ensembles. | Excluded per Occam/variance criterion (`TO BE VERIFIED` only as an optional learning-curve illustration if requested). |
+| Clustering (`KMeans`, hierarchical) | Unsupervised | **Yes (Primary)** | Partitions within-country occupation (`KldB 2010`) or state feature spaces (filtered to `~is_total_row`, standardized) by geometric proximity in structural/outcome indicators to uncover institutional archetypes. | Silhouette score, multi-seed and subsample Adjusted Rand Index (`ARI`), cluster centroid profiles. |
+| Dimensionality reduction (`PCA`) | Unsupervised | **Yes (Primary)** | Orthogonal eigendecomposition of the standardized feature covariance matrix isolates dominant axes across collinear schooling, demographic, and outcome rates and mitigates multicollinearity downstream. | Cumulative explained variance ratio, biplot loadings, zero use of target labels during fitting. |
 
 ## Evaluation contract
 
-Define development and final-test roles, metrics, uncertainty evidence,
-baselines, selection rules, subgroup or condition slices, and failure thresholds
-before inspecting final-test results.
+- **Data split protocol (defined prior to inspecting final test metrics):**
+  - **Longitudinal panels** (`us_unions`, `destatis_21211` `2013–2025` / `2023–2025`, `us_apprenticeship` `2001–2021`): Strict chronological forward split (`train <= t_train_end < val <= t_val_end < frozen_test`). Random row-level splitting across years is prohibited.
+  - **Cross-sectional multi-state / occupation tables** (`de_bibb_dazubi` `2025` state panel): Strict **grouped split** (`GroupKFold` / grouped holdout by `kldb2010_5_code` / `occupation_name` or `bundesland`) so identical occupations do not appear in both training and frozen test partitions (`~25%` frozen holdout).
+  - **Unsupervised fitting:** Fitted only on training/development observations with `"Insgesamt"` / total rows excluded (`~is_total_row`) and preprocessing scalers fit inside development partitions only.
+- **Development vs. frozen final-test roles:** All hyperparameter search, feature pruning, scaler fitting, and binary risk-threshold selection occur via cross-validation inside the development set (`train + val`). The frozen final test set is evaluated **once** per locked candidate specification.
+- **Baselines:**
+  - Regression: `MeanRegressor` (`dsm_project.algorithms.baselines`) and, for time series, prior-year persistence (`y_{t-1}`).
+  - Classification: `MajorityClassifier` (`dsm_project.algorithms.baselines`).
+- **Metrics & uncertainty checks:**
+  - Regression: `root_mean_squared_error` (primary), `MAE`, and out-of-sample `R²`, plus paired bootstrap confidence intervals (`n >= 500`) and sensitivity analysis to `±1` cell perturbation from German confidentiality rounding.
+  - Classification: `balanced_accuracy` (primary), `PR-AUC`, `ROC-AUC`, recall/precision on the elevated-risk tier, plus subgroup error slices by `ausbildungsbereich` / `region` and missingness regime.
+  - Unsupervised: `silhouette_score`, multi-seed / bootstrap `adjusted_rand_score` (`ARI >= 0.80` stability target), PCA cumulative explained variance, and centroid interpretability.
+- **Failure thresholds:** Any model candidate is rejected if it fails to outperform baseline estimators on development CV, exhibits severe slice collapse across chamber sectors or U.S. regions, uses any same-period numerator/denominator transform of its target, or mixes `is_total_row == True` aggregates with leaf rows.
 
 ## System interfaces
 
-Define the data boundary, training command, experiment artifact, prediction
-API, user interface, deployment environment, logs, metrics, alerts, and
-rollback path.
+- **Controlled data boundary:** `dsm_project.config.load_config` parses TOML configs; `dsm_project.data.load_project_dataset` routes adapters explicitly (`example_wine`, `csv`, plus planned finalized modeling-view loaders); `ProjectDataset.validate()` enforces non-empty frames, unique non-null `identifier`, explicit `feature_columns`, and non-inclusion of `target_column` inside `feature_columns`.
+- **CLI & artifact promotion (`src/dsm_project/cli.py`):** `dsm-project --config <path> verify` validates end-to-end loading/fitting; `train-example` saves validated model bundles (`estimator.joblib` + JSON metadata excluding holdout labels) via `dsm_project.artifacts.save_bundle`.
+- **Prediction API & UI (`src/dsm_project/service/app.py`):** FastAPI service exposing `GET /` (demo client), `GET /health`, `GET /model`, and `POST /predict` with Pydantic schema checking (`extra="forbid"`, strict feature-width enforcement) and structured JSON logging (`dsm_project.monitoring`).
+- **Operations & rollback (`TO BE VERIFIED`):** Exact SLA latency targets, drift/suppression-rate alert thresholds on incoming feature vectors, and immutable artifact tag promotion rules remain `TO BE VERIFIED` in `docs/OPERATIONS.md` once final student model bundles are chosen.
 
 ## Responsible-use boundary
 
-Describe privacy, security, fairness, misuse, uncertainty, and human-oversight
-requirements. State what a successful technical demonstration does not prove.
+- **Privacy & confidentiality preservation:** Never attempt to invert or de-anonymize German § 16 BStatG multiple-of-3 rounded cells, `"*"` (`<20` base) suppressions, BLS `"-"` (`footnote_codes="7"`) cells, or DOL Grantee `-1` (`suppressed_pii`) values. Suppressed rows must stay explicitly flagged (`*_status`) and excluded/handled transparently rather than zero-imputed.
+- **Uncertainty & fairness:** Aggregate models exhibit uneven uncertainty across small occupations, rural/smaller states (e.g., Bremen, Saarland, U.S. territories), and aggregate-only SAA states. No protected demographic group share (`female_pct`, `foreign_pct`, `race`, `ethnicity`) may ever be used to rank, score, or disadvantage individuals.
+- **What a successful technical demonstration does NOT prove:** Out-of-sample predictive accuracy on state or occupation aggregates does **not** establish individual causal mechanisms, prove transferability of German dual-apprenticeship institutions to U.S. labor markets (or vice versa), or validate real-time deployment without longitudinal post-2025 outcome monitoring.

@@ -1,34 +1,52 @@
 [project]
-name = "REPLACE WITH YOUR PRODUCT NAME"
-intended_user = "REPLACE WITH A SPECIFIC USER"
+name = "US-DE Labor Unions & Dual Apprenticeship Analysis"
+intended_user = "Labor-market policy analysts, workforce researchers, and CMOR 438 / INDE 577 reviewers"
 
 [dataset]
+# Compatible with dsm_project.data.csv_adapter.CSVProjectAdapter once the
+# planned modeling-table builder materializes a filtered (~is_total_row,
+# non-suppressed) view with a unique `observation_id` and train-split-derived
+# `high_dissolution_risk` label into `data/local/` (git-ignored).
+# Companion finalized tables live under:
+#   - data/finalized/us_unions/lu_observations_clean.csv
+#   - data/finalized/de_bibb_dazubi/bibb_dazubi_indicators_states_2025_clean.csv
+#   - data/finalized/de_destatis_21211/destatis_21211_bundesland_panel.csv
+#   - data/finalized/us_apprenticeship/us_apprenticeship_state_panel.csv
 adapter = "csv"
-name = "REPLACE WITH DATASET NAME"
-source = "REPLACE WITH SOURCE AND RETRIEVAL DATE"
-license = "REPLACE WITH LICENSE OR ACCESS TERMS"
-path = "data/local/observations.csv"
-observation_unit = "REPLACE WITH WHAT ONE ROW REPRESENTS"
+name = "German BIBB DAZUBI 2025 Dual-Apprenticeship State-Occupation Modeling View"
+source = "BIBB DAZUBI (https://www.bibb.de/de/12129.php, retrieved 2026-12-01) & Destatis EVAS 21211"
+license = "CC BY-SA 4.0 (BIBB DAZUBI)"
+path = "data/local/bibb_dazubi_modeling_table.csv"
+observation_unit = "one non-total federal-state by dual-occupation contract cohort (2025)"
 identifier = "observation_id"
-feature_columns = ["feature_1", "feature_2"]
+# Strict pre-outcome entrant/composition features (excludes early_terminations_total,
+# final_exams_*, success_rate_*, and apprentices_stock_* to prevent target leakage).
+feature_columns = [
+    "new_contracts_female_pct",
+    "new_contracts_foreign_pct",
+    "new_contracts_no_lower_sec_pct",
+    "new_contracts_lower_sec_pct",
+    "new_contracts_intermediate_sec_pct",
+    "new_contracts_upper_sec_pct",
+]
 
 [tasks.regression]
-name = "REPLACE OR REMOVE WHEN MATHEMATICALLY INAPPLICABLE"
-target = "regression_target"
+name = "predict premature contract dissolution rate (LQ) from entrant structure"
+target = "early_termination_rate_lq_pct"
 metric = "root_mean_squared_error"
 
 [tasks.classification]
-name = "REPLACE OR REMOVE WHEN MATHEMATICALLY INAPPLICABLE"
-target = "classification_target"
-positive_event = "DEFINE THE EVENT WHEN BINARY"
+name = "classify elevated premature-dissolution risk tier (threshold fit on train fold only)"
+target = "high_dissolution_risk"
+positive_event = "early_termination_rate_lq_pct >= train_q75_threshold"
 metric = "balanced_accuracy"
 
 [tasks.unsupervised]
-name = "REPLACE WITH A SCIENTIFIC STRUCTURE QUESTION"
-metric = "REPLACE WITH STABILITY, RECONSTRUCTION, DENSITY, OR OTHER EVIDENCE"
+name = "cluster non-total occupation and state training profiles"
+metric = "silhouette_and_ari_stability"
 
 [split]
 random_state = 438
 test_fraction = 0.25
-# group_column = "subject_id"
-# time_column = "measurement_time"
+group_column = "occupation_name"
+time_column = "reporting_year"
