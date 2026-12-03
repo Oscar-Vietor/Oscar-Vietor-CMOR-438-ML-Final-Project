@@ -468,11 +468,7 @@ def _ingest_state_table(
 
         act = rec.get("active_apprentices")
         comp = rec.get("completers")
-        if (
-            isinstance(act, (int, float))
-            and isinstance(comp, (int, float))
-            and act > 0
-        ):
+        if isinstance(act, (int, float)) and isinstance(comp, (int, float)) and act > 0:
             rec["completer_to_active_pct"] = round(100.0 * comp / act, 2)
         else:
             rec["completer_to_active_pct"] = None
