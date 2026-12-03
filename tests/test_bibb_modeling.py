@@ -22,6 +22,11 @@ from dsm_project.data.bibb_modeling import (
     write_bibb_modeling_table,
 )
 from dsm_project.data.destatis_21211 import compute_sha256
+from dsm_project.experiments import (
+    fit_supervised_candidate,
+    run_clustering_example,
+    run_pca_example,
+)
 
 
 def _sample_bibb_states_df() -> pd.DataFrame:
@@ -254,3 +259,54 @@ time_column = "reporting_year"
     custom_df = pd.read_csv(out_custom, encoding="utf-8-sig")
     assert len(custom_df) == 9
     assert out_custom.read_bytes()[:3] == b"\xef\xbb\xbf"
+
+
+def test_committed_bibb_fixture_runs_student_config_end_to_end(tmp_path: Path) -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    fixture_states = (
+        repo_root / "data/fixtures/bibb_modeling_sample/bibb_dazubi_states_sample.csv"
+    )
+    assert fixture_states.is_file()
+    assert fixture_states.read_bytes()[:3] == b"\xef\xbb\xbf"
+
+    local_dir = tmp_path / "data/local"
+    local_dir.mkdir(parents=True)
+    modeling_csv = local_dir / "bibb_dazubi_modeling_table.csv"
+    summary_json = local_dir / "bibb_dazubi_modeling_summary.json"
+    write_bibb_modeling_table(
+        states_csv_path=fixture_states,
+        output_csv_path=modeling_csv,
+        summary_json_path=summary_json,
+    )
+
+    cfg_dir = tmp_path / "configs"
+    cfg_dir.mkdir()
+    student_cfg_path = cfg_dir / "student.toml"
+    student_template = (repo_root / "configs/student.toml.example").read_text(
+        encoding="utf-8"
+    )
+    student_cfg_path.write_text(student_template, encoding="utf-8")
+
+    config = load_config(student_cfg_path)
+    dataset = load_project_dataset(config)
+    assert len(dataset.observations) == 12
+    assert "Verkäufer/-in" in set(dataset.observations["occupation_name"])
+    assert "Bäcker/in" in set(dataset.observations["occupation_name"])
+    assert not any(
+        col in dataset.observations.columns for col in FORBIDDEN_LEAKAGE_COLUMNS
+    )
+
+    reg = fit_supervised_candidate(
+        dataset, config, task_name="regression", model_name="linear_regression"
+    )
+    clf = fit_supervised_candidate(
+        dataset, config, task_name="classification", model_name="logistic_regression"
+    )
+    clustering = run_clustering_example(dataset, config, clusters=3)
+    pca = run_pca_example(dataset, components=2)
+
+    assert np.isfinite(reg.metric_value)
+    assert np.isfinite(clf.metric_value)
+    assert reg.train_rows + reg.test_rows == 12
+    assert len(clustering.labels) == 12
+    assert pca.explained_variance_ratio.shape == (2,)

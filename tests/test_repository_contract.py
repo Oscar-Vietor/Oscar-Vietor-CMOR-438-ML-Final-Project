@@ -60,6 +60,14 @@ def test_student_notebooks_replace_template_prompts() -> None:
 
 
 def test_sensitive_and_generated_paths_are_ignored() -> None:
-    ignore = (ROOT / ".gitignore").read_text()
-    for pattern in (".env", ".venv/", "data/local/*", "artifacts/*"):
+    ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    for pattern in (
+        ".env",
+        ".venv/",
+        "data/local/*",
+        "data/raw/*",
+        "data/finalized/*",
+        "configs/student.toml",
+        "artifacts/*",
+    ):
         assert pattern in ignore

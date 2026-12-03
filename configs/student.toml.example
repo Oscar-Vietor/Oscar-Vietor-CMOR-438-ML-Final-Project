@@ -3,10 +3,12 @@ name = "US-DE Labor Unions & Dual Apprenticeship Analysis"
 intended_user = "Labor-market policy analysts, workforce researchers, and CMOR 438 / INDE 577 reviewers"
 
 [dataset]
-# Compatible with dsm_project.data.csv_adapter.CSVProjectAdapter once the
-# planned modeling-table builder materializes a filtered (~is_total_row,
-# non-suppressed) view with a unique `observation_id` and train-split-derived
-# `high_dissolution_risk` label into `data/local/` (git-ignored).
+# Compatible with dsm_project.data.csv_adapter.CSVProjectAdapter using the table
+# produced by scripts/build_bibb_modeling_table.py
+# (dsm_project.data.bibb_modeling.write_bibb_modeling_table), which writes a
+# filtered (~is_total_row, non-suppressed) view with unique `observation_id`
+# keys and a train-split-derived `high_dissolution_risk` label into
+# `data/local/` (git-ignored).
 # Companion finalized tables live under:
 #   - data/finalized/us_unions/lu_observations_clean.csv
 #   - data/finalized/de_bibb_dazubi/bibb_dazubi_indicators_states_2025_clean.csv

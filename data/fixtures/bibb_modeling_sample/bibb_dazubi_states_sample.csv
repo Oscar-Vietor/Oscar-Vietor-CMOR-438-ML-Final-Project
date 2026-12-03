@@ -1,0 +1,15 @@
+﻿reporting_year,bundesland,occupation_name,kldb2010_5_code,pdl_sector,is_mint,is_total_row,lq_method_flag,nrw_part_time_2024_caution,early_termination_rate_lq_pct,early_termination_rate_lq_pct_status,new_contracts_female_pct,new_contracts_female_pct_status,new_contracts_foreign_pct,new_contracts_foreign_pct_status,new_contracts_no_lower_sec_pct,new_contracts_no_lower_sec_pct_status,new_contracts_lower_sec_pct,new_contracts_lower_sec_pct_status,new_contracts_intermediate_sec_pct,new_contracts_intermediate_sec_pct_status,new_contracts_upper_sec_pct,new_contracts_upper_sec_pct_status
+2025,Bayern,Insgesamt,,,False,True,,False,24.0,ok,35.0,ok,14.0,ok,4.0,ok,22.0,ok,44.0,ok,30.0,ok
+2025,Sachsen,Goldschmied/in,93522,Handwerk,False,False,,False,,suppressed_min_cases,60.0,ok,8.0,ok,2.0,ok,12.0,ok,46.0,ok,40.0,ok
+2025,Bayern,Kauffrau/-mann für Büromanagement,71402,IH,False,False,,False,14.0,ok,68.0,ok,11.0,ok,2.0,ok,15.0,ok,52.0,ok,31.0,ok
+2025,Baden-Württemberg,Kauffrau/-mann für Büromanagement,71402,IH,False,False,,False,16.0,ok,66.0,ok,12.0,ok,2.5,ok,16.0,ok,50.5,ok,31.0,ok
+2025,Bayern,Elektroniker/in,26302,HwO,True,False,,False,18.0,ok,6.0,ok,10.0,ok,3.0,ok,25.0,ok,48.0,ok,24.0,ok
+2025,Sachsen,Elektroniker/in,26302,HwO,True,False,,False,20.0,ok,5.5,ok,9.5,ok,3.5,ok,26.0,ok,46.5,ok,24.0,ok
+2025,Bayern,Verkäufer/-in,62102,IH,False,False,,False,31.0,ok,58.0,ok,18.0,ok,9.0,ok,40.0,ok,39.0,ok,12.0,ok
+2025,Nordrhein-Westfalen,Verkäufer/-in,62102,IH,False,False,,False,33.0,ok,56.0,ok,20.0,ok,9.5,ok,41.0,ok,38.5,ok,11.0,ok
+2025,Bayern,Bäcker/in,29222,HwO,False,False,E,False,42.0,ok,34.0,ok,21.0,ok,11.0,ok,44.0,ok,35.0,ok,10.0,ok
+2025,Baden-Württemberg,Bäcker/in,29222,HwO,False,False,,False,44.0,ok,36.0,ok,22.0,ok,10.5,ok,43.5,ok,36.0,ok,10.0,ok
+2025,Nordrhein-Westfalen,Medizinische/-r Fachangestellte/-r,81102,FB,False,False,,True,26.0,ok,96.0,ok,15.0,ok,2.0,ok,18.0,ok,58.0,ok,22.0,ok
+2025,Bayern,Medizinische/-r Fachangestellte/-r,81102,FB,False,False,,False,22.0,ok,95.0,ok,13.0,ok,1.5,ok,17.0,ok,58.5,ok,23.0,ok
+2025,Bayern,Tischler/in,22342,HwO,False,False,,False,29.0,ok,15.0,ok,12.0,ok,5.0,ok,30.0,ok,45.0,ok,20.0,ok
+2025,Sachsen,Tischler/in,22342,HwO,False,False,,False,38.0,ok,14.0,ok,11.0,ok,5.5,ok,31.0,ok,43.5,ok,20.0,ok
