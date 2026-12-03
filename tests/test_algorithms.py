@@ -1,5 +1,7 @@
 """Mathematical and failure-mode tests for project-owned algorithms."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from sklearn.linear_model import LinearRegression
@@ -55,7 +57,10 @@ def test_estimators_reject_use_before_fit() -> None:
 
 
 def test_student_registry_exposes_only_explicit_implementations() -> None:
-    assert registered_student_algorithms() == ("batch_linear_regression",)
+    assert registered_student_algorithms() == (
+        "batch_linear_regression",
+        "ridge_regression",
+    )
     estimator = create_student_algorithm("batch_linear_regression", learning_rate=0.05)
     assert isinstance(estimator, BatchLinearRegressor)
 
@@ -73,3 +78,17 @@ def test_batch_linear_regressor_composes_with_sklearn_pipeline() -> None:
 
     assert pipeline.predict(features).shape == targets.shape
     assert pipeline.get_params()["batchlinearregressor__learning_rate"] == 0.05
+
+
+def test_student_modules_have_no_sklearn_or_external_ml_imports() -> None:
+    student_dir = (
+        Path(__file__).resolve().parents[1] / "src/dsm_project/algorithms/student"
+    )
+    forbidden = ("sklearn", "scipy", "lightgbm", "xgboost", "catboost", "statsmodels")
+    for py_file in sorted(student_dir.glob("*.py")):
+        source = py_file.read_text(encoding="utf-8")
+        for line in source.splitlines():
+            stripped = line.strip()
+            if stripped.startswith(("import ", "from ")):
+                for pkg in forbidden:
+                    assert pkg not in stripped, f"{py_file.name}: {stripped}"
