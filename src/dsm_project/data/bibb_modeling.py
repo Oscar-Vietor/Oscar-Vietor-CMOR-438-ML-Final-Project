@@ -50,7 +50,18 @@ FORBIDDEN_LEAKAGE_COLUMNS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class BIBBModelingBuildResult:
-    """Container holding the validated BIBB modeling DataFrame and audit metadata."""
+    """Validated BIBB DAZUBI modeling DataFrame and leakage-audit metadata.
+
+    Attributes
+    ----------
+    modeling_table
+        Filtered state-by-occupation DataFrame with unique ``observation_id``
+        keys, pre-outcome percentage predictors, continuous
+        ``early_termination_rate_lq_pct`` targets, and train-only risk labels.
+    summary
+        Audit dictionary tracking excluded total/suppressed row counts,
+        grouped split counts, zero group overlap, and train-only thresholds.
+    """
 
     modeling_table: pd.DataFrame
     summary: dict[str, object]
@@ -62,7 +73,25 @@ def make_bibb_observation_id(
     occupation_name: object,
     kldb_code: object | None = None,
 ) -> str:
-    """Build a deterministic, unique ASCII observation identifier."""
+    """Build a deterministic, unique ASCII observation identifier.
+
+    Parameters
+    ----------
+    reporting_year
+        BIBB census reference year (for example ``2025``).
+    bundesland
+        German federal state label (normalized to an ASCII slug).
+    occupation_name
+        Canonical BIBB training occupation label used in the SHA-1 hash key.
+    kldb_code
+        Optional 5-digit KldB 2010 occupation code; falls back to
+        ``"unmapped"`` when absent or non-5-digit.
+
+    Returns
+    -------
+    str
+        Deterministic ASCII identifier prefixed with ``"bibb_<year>_"``.
+    """
     year_str = clean_text("" if reporting_year is None else str(reporting_year))
     state_raw = clean_text("" if bundesland is None else str(bundesland))
     occ_raw = clean_text("" if occupation_name is None else str(occupation_name))
@@ -88,7 +117,32 @@ def assign_grouped_train_test_split(
     test_fraction: float = 0.25,
     random_state: int = 438,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return disjoint grouped train and test row indices using GroupShuffleSplit."""
+    """Return disjoint grouped train and test positional row indices.
+
+    Parameters
+    ----------
+    frame
+        Input observation DataFrame containing ``group_column``.
+    group_column
+        Column defining indivisible group boundaries across train and test.
+    test_fraction
+        Fraction of groups assigned to the holdout partition, strictly in
+        ``(0, 1)``.
+    random_state
+        Seed passed to :class:`~sklearn.model_selection.GroupShuffleSplit`.
+
+    Returns
+    -------
+    tuple[numpy.ndarray, numpy.ndarray]
+        Positional integer index arrays ``(train_idx, test_idx)`` with zero
+        overlapping groups.
+
+    Raises
+    ------
+    ValueError
+        If ``group_column`` is missing, contains null values, has fewer than
+        two distinct groups, or ``test_fraction`` lies outside ``(0, 1)``.
+    """
     if group_column not in frame:
         raise ValueError(f"Missing group column: {group_column}")
     if frame[group_column].isna().any():
@@ -115,7 +169,32 @@ def compute_train_only_binary_risk(
     *,
     quantile: float = 0.75,
 ) -> tuple[pd.Series, float]:
-    """Compute a binary risk indicator from a quantile fit strictly on training rows."""
+    """Compute a binary risk label from a quantile fit strictly on training rows.
+
+    Parameters
+    ----------
+    target_values
+        Continuous rate series (for example ``early_termination_rate_lq_pct``
+        in percent) aligned row-for-row with the candidate modeling frame.
+    train_indices
+        Positional indices identifying the training rows used to estimate the
+        quantile cutoff without inspecting holdout targets.
+    quantile
+        Quantile in ``(0, 1)`` separating the elevated-risk tier (default
+        ``0.75`` for the top quartile).
+
+    Returns
+    -------
+    tuple[pandas.Series, float]
+        Integer series ``(0/1)`` across all rows alongside the scalar cutoff
+        learned solely from ``train_indices``.
+
+    Raises
+    ------
+    ValueError
+        If ``quantile`` lies outside ``(0, 1)`` or training targets are empty
+        or non-finite.
+    """
     if not 0.0 < float(quantile) < 1.0:
         raise ValueError("quantile must lie strictly between zero and one")
     train_series = pd.to_numeric(target_values.iloc[train_indices], errors="raise")
@@ -158,12 +237,48 @@ def build_bibb_modeling_table(
     sensitivity_cutoff_pct: float = 30.0,
     exclude_lq_method_e: bool = False,
 ) -> BIBBModelingBuildResult:
-    """Build a filtered, zero-leakage modeling DataFrame from BIBB DAZUBI state rows.
+    """Build a filtered, zero-leakage modeling DataFrame from BIBB state rows.
 
-    Excludes ``is_total_row`` aggregates and suppressed/missing (``*``) values,
-    prohibits post-outcome or contemporaneous numerator/denominator features, assigns
-    a unique deterministic ``observation_id``, and derives ``high_dissolution_risk``
-    strictly from the grouped training split's ``risk_quantile``.
+    Parameters
+    ----------
+    states_df
+        Cleaned state-by-occupation DataFrame produced by
+        ``dsm_project.data.bibb_dazubi``.
+    feature_columns
+        Pre-outcome numerical predictor columns (percentages in ``[0, 100]``).
+        Contemporaneous outcomes in :data:`FORBIDDEN_LEAKAGE_COLUMNS` are
+        rejected explicitly.
+    target_column
+        Continuous regression target column name (default
+        ``"early_termination_rate_lq_pct"``, unit: percent).
+    group_column
+        Grouping key enforced across train/test partitions so identical
+        occupations never split across folds.
+    test_fraction
+        Fraction of distinct groups held out for testing, strictly in ``(0, 1)``.
+    random_state
+        Random seed used for deterministic grouped partitioning.
+    risk_quantile
+        Training-split quantile defining ``high_dissolution_risk`` without
+        inspecting holdout target values.
+    sensitivity_cutoff_pct
+        Fixed domain cutoff (percent) generating ``high_dissolution_risk_30pct``
+        for threshold sensitivity audits.
+    exclude_lq_method_e
+        If ``True``, exclude rows where ``lq_method_flag == "E"`` (ratio
+        fallback instead of the 4-year cohort layer model).
+
+    Returns
+    -------
+    BIBBModelingBuildResult
+        Container with the complete-case modeling table and leakage-audit
+        counts (preserving ``is_lq_method_e`` and ``nrw_part_time_2024_caution``).
+
+    Raises
+    ------
+    ValueError
+        If forbidden leakage columns are requested, required columns are
+        missing, zero finite rows remain, or ``observation_id`` collides.
     """
     forbidden_overlap = sorted(set(feature_columns) & set(FORBIDDEN_LEAKAGE_COLUMNS))
     if forbidden_overlap:
@@ -327,7 +442,33 @@ def write_bibb_modeling_table(
     *,
     exclude_lq_method_e: bool = False,
 ) -> dict[str, Path]:
-    """Read finalized BIBB state CSV, build modeling table, and write CSV + summary."""
+    """Read finalized BIBB state CSV, build modeling table, and write outputs.
+
+    Parameters
+    ----------
+    states_csv_path
+        Path to finalized ``bibb_dazubi_indicators_states_2025_clean.csv``.
+    output_csv_path
+        Destination path for the filtered modeling CSV (typically git-ignored
+        under ``data/local/``).
+    summary_json_path
+        Optional destination path for the audit JSON containing SHA-256 digests,
+        row-exclusion statistics, caution counts, and the train-only cutoff.
+    exclude_lq_method_e
+        Forwarded to :func:`build_bibb_modeling_table` to optionally exclude
+        ``lq_method_flag == "E"`` rows.
+
+    Returns
+    -------
+    dict[str, pathlib.Path]
+        Mapping of written artifact roles (``"modeling_table"`` and, when
+        requested, ``"summary"``) to their output file paths.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``states_csv_path`` does not exist on disk.
+    """
     src_path = Path(states_csv_path)
     if not src_path.is_file():
         raise FileNotFoundError(f"Finalized BIBB state dataset not found: {src_path}")

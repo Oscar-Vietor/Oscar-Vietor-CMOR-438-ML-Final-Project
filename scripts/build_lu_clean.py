@@ -12,7 +12,13 @@ LOGGER = logging.getLogger("build_lu_clean")
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse CLI arguments for raw input and finalized output directories."""
+    """Parse CLI arguments for raw input and finalized output directories.
+
+    Returns
+    -------
+    argparse.Namespace
+        Parsed ``raw_dir`` and ``out_dir`` filesystem paths.
+    """
 
     parser = argparse.ArgumentParser(
         description="Clean and join BLS CPS Union (lu) flat files."
@@ -33,7 +39,13 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Run the BLS lu cleaning pipeline, write outputs, and log summary stats."""
+    """Run the BLS ``lu`` cleaning pipeline, write outputs, and log stats.
+
+    Notes
+    -----
+    Calls :func:`build_clean_bls_lu` and :func:`write_clean_bls_lu`, writing
+    cleaned observation/series CSVs and ``summary.json`` to ``--out-dir``.
+    """
 
     logging.basicConfig(
         level=logging.INFO,

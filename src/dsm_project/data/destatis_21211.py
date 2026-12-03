@@ -261,7 +261,23 @@ TARGET_SCHEMAS: set[tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class DestatisParsedValue:
-    """Structured parse result for a Destatis 21211 cell value."""
+    """Structured parse result for a single Destatis 21211 table cell.
+
+    Attributes
+    ----------
+    raw_value
+        Cleaned raw string from the source worksheet cell.
+    numeric_value
+        Parsed floating-point count, percentage, or EUR compensation value, or
+        ``None`` when missing, suppressed, or locked.
+    status
+        Explicit status marker (e.g., ``"ok"``, ``"revised"``,
+        ``"footnote_marked"``, ``"suppressed_or_unknown"``, or
+        ``"cell_locked_not_meaningful"``).
+    is_multiple_of_3
+        Whether an integer count satisfies BStatG § 16 rounding to multiples of
+        3, or ``None`` for non-count metrics and non-numeric cells.
+    """
 
     raw_value: str
     numeric_value: float | None
@@ -271,7 +287,25 @@ class DestatisParsedValue:
 
 @dataclass(frozen=True)
 class Destatis21211BuildResult:
-    """Container holding finalized Destatis 21211 DataFrames and audit metadata."""
+    """Finalized Destatis 21211 multi-panel DataFrames and audit metadata.
+
+    Attributes
+    ----------
+    timeseries_sector_panel
+        Dual-training sector time series (``2013–2025``; loss rates from
+        ``2014``) keyed by year, sector, nationality, and sex.
+    timeseries_exams_instructors
+        Tidy long-format time series for external/master/retraining/instructor
+        exams and instructor headcounts (``2013–2025``).
+    bundesland_panel
+        Federal-state panel (``2023–2025``) combining contracts, terminations,
+        exams, and first-year training compensation in EUR.
+    occupation_kldb_panel
+        KldB 2010 5-digit occupation panel (``2023–2025``) at total schooling.
+    summary
+        Audit dictionary recording SHA-256 digests, year ranges, status flag
+        counts, and BStatG § 16 multiple-of-3 verification results.
+    """
 
     timeseries_sector_panel: pd.DataFrame
     timeseries_exams_instructors: pd.DataFrame
@@ -281,7 +315,18 @@ class Destatis21211BuildResult:
 
 
 def compute_sha256(path: Path) -> str:
-    """Compute hex SHA-256 digest of a file using buffered reads."""
+    """Compute the hexadecimal SHA-256 digest of a file via buffered reads.
+
+    Parameters
+    ----------
+    path
+        Path to an existing file on disk.
+
+    Returns
+    -------
+    str
+        Lowercase 64-character hexadecimal SHA-256 digest.
+    """
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         while chunk := handle.read(65536):
@@ -355,11 +400,24 @@ def read_xlsx_sheets_filtered(
     sheet_prefix: str | None = None,
     header_schemas: set[tuple[str, ...]] | None = None,
 ) -> dict[str, list[list[str]]]:
-    """Read selected worksheets from an .xlsx archive using streaming XML parsing.
+    """Read selected worksheets from an ``.xlsx`` workbook via streaming XML.
 
-    Supports filtering by exact sheet name, sheet name prefix, and/or exact row-0
-    header column schema so large Statistische Berichte workbooks avoid parsing
-    formatted layout tables unnecessarily.
+    Parameters
+    ----------
+    path
+        Path to a Destatis Statistical Report ``.xlsx`` workbook.
+    sheet_names
+        Optional exact worksheet titles to include.
+    sheet_prefix
+        Optional worksheet name prefix filter (for example ``"csv-"``).
+    header_schemas
+        Optional allowed row-0 header tuples; sheets whose first row does not
+        match are skipped after reading row 0.
+
+    Returns
+    -------
+    dict[str, list[list[str]]]
+        Mapping from matched worksheet title to raw string rows.
     """
     with zipfile.ZipFile(path) as zf:
         wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
@@ -418,10 +476,26 @@ def parse_destatis_value(
     *,
     integer_count: bool = True,
 ) -> DestatisParsedValue:
-    """Parse a Destatis 21211 cell value while preserving missingness/revision flags.
+    """Parse a Destatis 21211 cell while preserving suppression and revision flags.
 
-    Counts in Destatis 21211 are rounded to multiples of 3 under BStatG § 16
-    confidentiality rules; percentages and EUR compensation values are not.
+    Parameters
+    ----------
+    raw_value
+        Raw cell text or numeric scalar extracted from a Destatis CSV sheet.
+    integer_count
+        When ``True``, rounds parsed counts to integers and checks BStatG § 16
+        divisibility by 3. Set to ``False`` for percentages and EUR compensation.
+
+    Returns
+    -------
+    DestatisParsedValue
+        Parsed value with preserved ``raw_value``, explicit ``status``, and
+        ``is_multiple_of_3`` flag where applicable.
+
+    Raises
+    ------
+    ValueError
+        If ``raw_value`` is a ``bool`` rather than a statistical value.
     """
     if raw_value is None:
         return DestatisParsedValue("", None, "missing", None)
@@ -466,7 +540,21 @@ def parse_destatis_value(
 
 
 def parse_kldb_2010_code(kennziffer: str | None) -> dict[str, str | None]:
-    """Extract hierarchical KldB 2010 components from a Destatis Kennziffer field."""
+    """Decompose a Destatis ``Kennziffer`` into hierarchical KldB 2010 fields.
+
+    Parameters
+    ----------
+    kennziffer
+        Raw occupation key (zero-padded 5-digit KldB 2010 code or aggregate
+        sentinel such as ``"Insgesamt"``).
+
+    Returns
+    -------
+    dict[str, str | None]
+        Dictionary with keys ``kldb_5digit``, ``kldb_1digit_berufsbereich``,
+        ``kldb_3digit_berufsgruppe``, and ``kldb_anforderungsniveau``, all
+        ``None`` when ``kennziffer`` is not a 5-digit numeric code.
+    """
     cleaned = clean_text(kennziffer or "")
     if re.fullmatch(r"\d{5}", cleaned):
         return {
@@ -487,7 +575,20 @@ def is_destatis_total_row(
     record: dict[str, object],
     dimension_fields: tuple[str, ...],
 ) -> bool:
-    """Return True if any grouping dimension holds Destatis's 'Insgesamt' aggregate."""
+    """Return ``True`` if any grouping field holds ``"Insgesamt"``.
+
+    Parameters
+    ----------
+    record
+        Normalized row dictionary representing one tabular slice.
+    dimension_fields
+        Grouping column names checked for Destatis's aggregate sentinel.
+
+    Returns
+    -------
+    bool
+        ``True`` when at least one grouping field equals ``"Insgesamt"``.
+    """
     return any(
         clean_text(str(record.get(f, ""))) == TOTAL_SENTINEL for f in dimension_fields
     )
@@ -711,7 +812,27 @@ def _audit_status_and_rounding(frames: dict[str, pd.DataFrame]) -> dict[str, obj
 def build_clean_destatis_21211(
     raw_dir: Path | str = DEFAULT_RAW_DIR,
 ) -> Destatis21211BuildResult:
-    """Build cleaned, audit-ready Destatis 21211 DataFrames from raw .xlsx reports."""
+    """Build audited Destatis 21211 DataFrames from raw ``.xlsx`` reports.
+
+    Matches sheets by exact column schema across releases so later workbooks
+    override earlier overlapping time-series cells cleanly.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing raw Destatis ``.xlsx`` workbooks.
+
+    Returns
+    -------
+    Destatis21211BuildResult
+        Standardized sector time-series, other-exam/instructor, federal-state,
+        and KldB 2010 occupation panels plus SHA-256 and rounding audits.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``raw_dir`` does not exist or contains no ``.xlsx`` files.
+    """
     raw_path = Path(raw_dir)
     workbooks = _collect_workbooks(raw_path)
 
@@ -1104,7 +1225,21 @@ def write_clean_destatis_21211(
     raw_dir: Path | str = DEFAULT_RAW_DIR,
     output_dir: Path | str = DEFAULT_OUTPUT_DIR,
 ) -> dict[str, Path]:
-    """Build and write finalized Destatis 21211 CSV datasets and summary.json."""
+    """Build and write finalized Destatis 21211 CSV tables and ``summary.json``.
+
+    Parameters
+    ----------
+    raw_dir
+        Directory containing raw Destatis ``.xlsx`` workbooks.
+    output_dir
+        Destination directory (typically git-ignored under ``data/finalized/``)
+        receiving the four cleaned CSVs and SHA-256 ``summary.json``.
+
+    Returns
+    -------
+    dict[str, pathlib.Path]
+        Mapping of output dataset keys and ``"summary"`` to written paths.
+    """
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
     result = build_clean_destatis_21211(raw_dir=raw_dir)

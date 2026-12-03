@@ -33,7 +33,19 @@ _REPORT_RE = re.compile(
 
 
 def extract_destatis_21211_urls(index_html: str) -> list[str]:
-    """Extract official Statistische Berichte Berufsbildungsstatistik XLSX URLs."""
+    """Extract official Statistische Berichte Berufsbildungsstatistik XLSX URLs.
+
+    Parameters
+    ----------
+    index_html
+        HTML source retrieved from Destatis's *Berufliche Bildung* portal page.
+
+    Returns
+    -------
+    list[str]
+        Sorted unique absolute URLs including discovered ``.xlsx`` reports and
+        :data:`QUALITY_REPORT_URL`.
+    """
 
     hrefs = re.findall(r"""href=["']([^"']+)["']""", index_html, flags=re.IGNORECASE)
     urls: set[str] = set()
@@ -125,7 +137,14 @@ def _download_optional_genesis_tables(
 
 
 def main() -> None:
-    """Download public Destatis EVAS 21211 files and record provenance.json."""
+    """Download public Destatis EVAS 21211 files and record ``provenance.json``.
+
+    Notes
+    -----
+    Saves downloaded reports locally into git-ignored ``data/raw/de_destatis_21211/``
+    and optionally pulls GENESIS-Online tables when environment credentials
+    are provided.
+    """
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with httpx.Client(headers=HEADERS, timeout=60.0, follow_redirects=True) as client:

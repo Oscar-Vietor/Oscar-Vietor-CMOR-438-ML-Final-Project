@@ -19,7 +19,20 @@ OUT_DIR = Path("data/raw/us_unions")
 
 
 def fetch_bytes(url: str, timeout: int) -> tuple[int, bytes]:
-    """Fetch raw bytes and HTTP status code from a URL."""
+    """Fetch raw bytes and HTTP status code from a BLS URL.
+
+    Parameters
+    ----------
+    url
+        Target BLS URL requested with project ``User-Agent`` :data:`HEADERS`.
+    timeout
+        Socket read timeout in seconds.
+
+    Returns
+    -------
+    tuple[int, bytes]
+        HTTP status code and payload bytes (empty on HTTP errors).
+    """
 
     request = Request(url, headers=HEADERS)
     try:
@@ -30,7 +43,18 @@ def fetch_bytes(url: str, timeout: int) -> tuple[int, bytes]:
 
 
 def extract_candidate_filenames(index_html: str) -> list[str]:
-    """Extract flat-file names from the BLS directory listing HTML."""
+    """Extract flat-file names from the BLS directory listing HTML.
+
+    Parameters
+    ----------
+    index_html
+        HTML index retrieved from ``https://download.bls.gov/pub/time.series/lu/``.
+
+    Returns
+    -------
+    list[str]
+        Sorted list of candidate ``lu.*`` filenames excluding navigation links.
+    """
 
     hrefs = re.findall(r"""href=["']([^"']+)["']""", index_html, flags=re.IGNORECASE)
     candidates = {
@@ -43,7 +67,13 @@ def extract_candidate_filenames(index_html: str) -> list[str]:
 
 
 def main() -> None:
-    """Download BLS lu flat files into data/raw/us_unions and write provenance."""
+    """Download BLS ``lu`` flat files into ``data/raw/us_unions`` and log manifest.
+
+    Raises
+    ------
+    RuntimeError
+        If the BLS ``lu`` index listing does not return HTTP 200.
+    """
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 

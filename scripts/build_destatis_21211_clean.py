@@ -14,7 +14,13 @@ from dsm_project.data.destatis_21211 import (
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse CLI arguments for building finalized Destatis 21211 tables."""
+    """Parse CLI arguments for building finalized Destatis 21211 tables.
+
+    Returns
+    -------
+    argparse.Namespace
+        Parsed ``raw_dir`` and ``output_dir`` filesystem paths.
+    """
     parser = argparse.ArgumentParser(
         description="Clean and standardize raw Destatis 21211 Excel workbooks.",
     )
@@ -34,7 +40,13 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Execute the Destatis 21211 cleaning pipeline and print summary stats."""
+    """Execute the Destatis 21211 cleaning pipeline and print audit stats.
+
+    Notes
+    -----
+    Writes the four finalized CSV panels and ``summary.json`` into
+    ``--output-dir`` (git-ignored under ``data/finalized/`` by default).
+    """
     args = parse_args()
     written = write_clean_destatis_21211(
         raw_dir=args.raw_dir,
