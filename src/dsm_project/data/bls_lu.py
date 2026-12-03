@@ -229,14 +229,10 @@ def load_and_reconcile_observations(
         )
 
     all_df = (
-        _parse_data_file(all_path, "lu.data.1.AllData")
-        if all_path.is_file()
-        else None
+        _parse_data_file(all_path, "lu.data.1.AllData") if all_path.is_file() else None
     )
     cur_df = (
-        _parse_data_file(cur_path, "lu.data.0.Current")
-        if cur_path.is_file()
-        else None
+        _parse_data_file(cur_path, "lu.data.0.Current") if cur_path.is_file() else None
     )
 
     key_cols = ["series_id", "year", "period"]

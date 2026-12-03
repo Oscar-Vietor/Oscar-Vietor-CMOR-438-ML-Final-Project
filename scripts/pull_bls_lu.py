@@ -1,4 +1,4 @@
-﻿"""Download BLS Union Membership (lu) flat files and record provenance."""
+"""Download BLS Union Membership (lu) flat files and record provenance."""
 
 from __future__ import annotations
 
