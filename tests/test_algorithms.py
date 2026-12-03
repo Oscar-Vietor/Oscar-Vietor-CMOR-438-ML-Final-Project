@@ -60,9 +60,16 @@ def test_student_registry_exposes_only_explicit_implementations() -> None:
     assert registered_student_algorithms() == (
         "batch_linear_regression",
         "decision_tree_classifier",
+        "decision_tree_regressor",
+        "gradient_boosting_classifier",
+        "gradient_boosting_regressor",
         "kmeans",
+        "knn_classifier",
+        "knn_regressor",
         "logistic_regression",
         "pca",
+        "random_forest_classifier",
+        "random_forest_regressor",
         "ridge_regression",
     )
     estimator = create_student_algorithm("batch_linear_regression", learning_rate=0.05)
