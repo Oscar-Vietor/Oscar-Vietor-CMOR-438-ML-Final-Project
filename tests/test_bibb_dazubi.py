@@ -46,12 +46,10 @@ def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
 
     rels_mime = "application/vnd.openxmlformats-package.relationships+xml"
     main_mime = (
-        "application/vnd.openxmlformats-officedocument."
-        "spreadsheetml.sheet.main+xml"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
     )
     ws_mime = (
-        "application/vnd.openxmlformats-officedocument."
-        "spreadsheetml.worksheet+xml"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
     )
     rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
@@ -92,13 +90,13 @@ def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
         sheet_xmls[f"xl/{target}"] = (
             '<?xml version="1.0" encoding="UTF-8"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            f'<sheetData>{"".join(row_parts)}</sheetData></worksheet>'
+            f"<sheetData>{''.join(row_parts)}</sheetData></worksheet>"
         )
 
     content_types.append("</Types>")
     root_rels = (
         '<?xml version="1.0" encoding="UTF-8"?>'
-        '<Relationships '
+        "<Relationships "
         'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         f'<Relationship Id="rId1" Type="{rel_ns}/officeDocument" '
         'Target="xl/workbook.xml"/>'
@@ -107,12 +105,12 @@ def _write_minimal_xlsx(path: Path, sheets: dict[str, list[list[str]]]) -> None:
     workbook_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheets>{"".join(wb_sheets)}</sheets></workbook>'
+        f"<sheets>{''.join(wb_sheets)}</sheets></workbook>"
     )
     workbook_rels_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        f'{"".join(wb_rels)}</Relationships>'
+        f"{''.join(wb_rels)}</Relationships>"
     )
 
     with zipfile.ZipFile(path, "w") as zf:
@@ -196,38 +194,140 @@ def _create_fixture_raw_dir(root: Path) -> Path:
     nat_rows = [
         *banner,
         [
-            "1", "Kraftfahrzeugmechatroniker/-in (IH/Hw/HwEx)",
-            "300", "270", "6.0", "17.0", "2.0", "32.0", "50.0", "14.0", "2.0",
-            "90", "30.0", "", "150", "144", "135", "12", "8.0", "90.0", "93.75",
-            "900", "5.5", "14.5",
+            "1",
+            "Kraftfahrzeugmechatroniker/-in (IH/Hw/HwEx)",
+            "300",
+            "270",
+            "6.0",
+            "17.0",
+            "2.0",
+            "32.0",
+            "50.0",
+            "14.0",
+            "2.0",
+            "90",
+            "30.0",
+            "",
+            "150",
+            "144",
+            "135",
+            "12",
+            "8.0",
+            "90.0",
+            "93.75",
+            "900",
+            "5.5",
+            "14.5",
         ],
         [
-            "2", "Kleinstberuf (§ 66 BBiG) (IH)",
-            "12", "12", "*", "*", "*", "*", "*", "*", "*",
-            "3", "*", "E", "6", "6", "6", "0", "*", "*", "*",
-            "18", "*", "*",
+            "2",
+            "Kleinstberuf (§ 66 BBiG) (IH)",
+            "12",
+            "12",
+            "*",
+            "*",
+            "*",
+            "*",
+            "*",
+            "*",
+            "*",
+            "3",
+            "*",
+            "E",
+            "6",
+            "6",
+            "6",
+            "0",
+            "*",
+            "*",
+            "*",
+            "18",
+            "*",
+            "*",
         ],
         [
-            "", "Insgesamt",
-            "312", "282", "6.0", "17.0", "2.0", "32.0", "50.0", "14.0", "2.0",
-            "93", "30.0", "", "156", "150", "141", "12", "8.0", "90.0", "94.0",
-            "918", "5.5", "14.5",
+            "",
+            "Insgesamt",
+            "312",
+            "282",
+            "6.0",
+            "17.0",
+            "2.0",
+            "32.0",
+            "50.0",
+            "14.0",
+            "2.0",
+            "93",
+            "30.0",
+            "",
+            "156",
+            "150",
+            "141",
+            "12",
+            "8.0",
+            "90.0",
+            "94.0",
+            "918",
+            "5.5",
+            "14.5",
         ],
         ["1 Meldefehler Hinweis"],
     ]
     state_rows = [
         *banner,
         [
-            "Nordrhein-Westfalen", "1", "Medizinische/-r Fachangestellte/-r (FB)",
-            "3600", "3300", "98.0", "25.0", "1.0", "20.0", "60.0", "18.0", "1.0",
-            "600", "20.0", "", "2400", "2340", "2100", "240", "10.0", "87.5", "89.7",
-            "9900", "98.0", "22.0",
+            "Nordrhein-Westfalen",
+            "1",
+            "Medizinische/-r Fachangestellte/-r (FB)",
+            "3600",
+            "3300",
+            "98.0",
+            "25.0",
+            "1.0",
+            "20.0",
+            "60.0",
+            "18.0",
+            "1.0",
+            "600",
+            "20.0",
+            "",
+            "2400",
+            "2340",
+            "2100",
+            "240",
+            "10.0",
+            "87.5",
+            "89.7",
+            "9900",
+            "98.0",
+            "22.0",
         ],
         [
-            "Nordrhein-Westfalen", "", "Insgesamt",
-            "3600", "3300", "98.0", "25.0", "1.0", "20.0", "60.0", "18.0", "1.0",
-            "600", "20.0", "", "2400", "2340", "2100", "240", "10.0", "87.5", "89.7",
-            "9900", "98.0", "22.0",
+            "Nordrhein-Westfalen",
+            "",
+            "Insgesamt",
+            "3600",
+            "3300",
+            "98.0",
+            "25.0",
+            "1.0",
+            "20.0",
+            "60.0",
+            "18.0",
+            "1.0",
+            "600",
+            "20.0",
+            "",
+            "2400",
+            "2340",
+            "2100",
+            "240",
+            "10.0",
+            "87.5",
+            "89.7",
+            "9900",
+            "98.0",
+            "22.0",
         ],
     ]
     _write_minimal_xlsx(
@@ -244,8 +344,15 @@ def _create_fixture_raw_dir(root: Path) -> Path:
                 ["zurück"],
                 ["Tabelle 3"],
                 [
-                    "Jahr", "Insgesamt", "Prod", "DL",
-                    "PrimDL", "SekDL", "MINT", "2J", "Beh",
+                    "Jahr",
+                    "Insgesamt",
+                    "Prod",
+                    "DL",
+                    "PrimDL",
+                    "SekDL",
+                    "MINT",
+                    "2J",
+                    "Beh",
                 ],
                 ["", "", "", "", "", "", "", "", ""],
                 ["2024", "14.7", "11.1", "17.1", "17.3", "16.6", "11.4", "22.8", ""],

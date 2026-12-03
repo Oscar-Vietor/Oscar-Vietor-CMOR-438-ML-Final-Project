@@ -181,9 +181,7 @@ def read_xlsx_sheets(path: Path) -> dict[str, list[list[str]]]:
                             else ""
                         )
                     elif cell_type == "inlineStr":
-                        raw_val = "".join(
-                            el.text or "" for el in cell.iter(t_tag)
-                        )
+                        raw_val = "".join(el.text or "" for el in cell.iter(t_tag))
                     else:
                         val_el = cell.find("main:v", _XLSX_NS)
                         raw_val = (
@@ -583,9 +581,7 @@ def _clean_indicator_rows(
                 "" if is_total_row else extract_jurisdiction_codes(occ_name)
             ),
             "is_total_row": is_total_row,
-            "is_disabled_regulation": (
-                "§ 66" in occ_name or "§ 42r" in occ_name
-            ),
+            "is_disabled_regulation": ("§ 66" in occ_name or "§ 42r" in occ_name),
             **kldb_info,
         }
 
@@ -616,13 +612,10 @@ def _clean_indicator_rows(
         record["suppressed_star_count"] = suppressed_stars
         record["has_suppressed_star"] = suppressed_stars > 0
         record["multiple_of_3_violations"] = mult3_violations
-        record["nrw_part_time_2024_caution"] = (
-            bundesland == "Nordrhein-Westfalen"
-            and (
-                "Medizinische/-r Fachangestellte/-r" in occ_name
-                or "Zahnmedizinische/-r Fachangestellte/-r" in occ_name
-                or "(FB)" in occ_name
-            )
+        record["nrw_part_time_2024_caution"] = bundesland == "Nordrhein-Westfalen" and (
+            "Medizinische/-r Fachangestellte/-r" in occ_name
+            or "Zahnmedizinische/-r Fachangestellte/-r" in occ_name
+            or "(FB)" in occ_name
         )
         records.append(record)
 
@@ -771,9 +764,7 @@ def build_clean_bibb_dazubi(raw_dir: Path) -> BIBBDazubiBuildResult:
             "national_lq_method_E_count": int(
                 (national_df["lq_method_flag"] == "E").sum()
             ),
-            "state_lq_method_E_count": int(
-                (states_df["lq_method_flag"] == "E").sum()
-            ),
+            "state_lq_method_E_count": int((states_df["lq_method_flag"] == "E").sum()),
             "national_multiple_of_3_violations": int(
                 national_df["multiple_of_3_violations"].sum()
             ),
