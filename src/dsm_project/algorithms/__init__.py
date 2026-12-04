@@ -9,6 +9,7 @@ from dsm_project.algorithms.registry import (
 )
 from dsm_project.algorithms.student import (
     DecisionTreeClassifier,
+    KMeans,
     LogisticClassifier,
     RidgeRegressor,
 )
@@ -17,6 +18,7 @@ __all__ = [
     "STUDENT_ALGORITHMS",
     "BatchLinearRegressor",
     "DecisionTreeClassifier",
+    "KMeans",
     "LogisticClassifier",
     "MajorityClassifier",
     "MeanRegressor",
