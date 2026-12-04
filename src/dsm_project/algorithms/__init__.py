@@ -8,6 +8,7 @@ from dsm_project.algorithms.registry import (
     registered_student_algorithms,
 )
 from dsm_project.algorithms.student import (
+    DBSCAN,
     PCA,
     DecisionTreeClassifier,
     DecisionTreeRegressor,
@@ -17,12 +18,15 @@ from dsm_project.algorithms.student import (
     KNNClassifier,
     KNNRegressor,
     LogisticClassifier,
+    MLPClassifier,
+    MLPRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
     RidgeRegressor,
 )
 
 __all__ = [
+    "DBSCAN",
     "STUDENT_ALGORITHMS",
     "BatchLinearRegressor",
     "DecisionTreeClassifier",
@@ -33,6 +37,8 @@ __all__ = [
     "KNNClassifier",
     "KNNRegressor",
     "LogisticClassifier",
+    "MLPClassifier",
+    "MLPRegressor",
     "MajorityClassifier",
     "MeanRegressor",
     "PCA",

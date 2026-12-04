@@ -10,7 +10,8 @@ standardized labor/apprenticeship ratios).
 
 from __future__ import annotations
 
-from typing import Self
+from collections import deque
+from typing import Literal, Self
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -347,3 +348,125 @@ class KMeans(_StudentClustererMixin):
         x = self._require_fitted(features)
         dists_sq = self._squared_distances(x, self.cluster_centers_)
         return float(-np.sum(np.min(dists_sq, axis=1)))
+
+
+class DBSCAN(_StudentClustererMixin):
+    """Density-Based Spatial Clustering of Applications with Noise (DBSCAN).
+
+    Groups density-connected observations into clusters and marks low-density
+    outliers as noise (label ``-1``) without assuming spherical centroids or
+    requiring the number of clusters in advance (CMOR 438 Chapter 20).
+
+    A point :math:`x_i` is a **core sample** if at least ``min_samples``
+    observations (including :math:`x_i` itself) lie within radius ``eps`` under
+    ``metric``. Non-core points within ``eps`` of a core sample become
+    **border points**; all remaining observations are labeled ``-1``.
+
+    Parameters
+    ----------
+    eps
+        Positive neighborhood radius (``> 0.0``).
+    min_samples
+        Minimum number of observations in an ``eps``-neighborhood (including
+        the query point) for a point to qualify as a core sample (``>= 1``).
+    metric
+        Pairwise distance metric: ``"euclidean"`` (L2) or ``"manhattan"`` (L1).
+
+    Attributes
+    ----------
+    labels_ : numpy.ndarray of shape (n_samples_fit_,)
+        Cluster labels in ``{0, 1, ...}`` for clustered observations and
+        ``-1`` for noise points.
+    core_sample_indices_ : numpy.ndarray of shape (n_core,)
+        Sorted integer indices of core samples in the training matrix.
+    components_ : numpy.ndarray of shape (n_core, n_features_in_)
+        Copy of each core sample found during :meth:`fit`.
+    n_features_in_ : int
+        Number of input features validated during :meth:`fit`.
+    n_samples_fit_ : int
+        Number of training rows observed during :meth:`fit`.
+    """
+
+    def __init__(
+        self,
+        eps: float = 0.5,
+        min_samples: int = 5,
+        metric: Literal["euclidean", "manhattan"] = "euclidean",
+    ) -> None:
+        if isinstance(eps, bool) or not np.isfinite(eps) or eps <= 0.0:
+            raise ValueError("eps must be finite and > 0.0")
+        if (
+            isinstance(min_samples, bool)
+            or not isinstance(min_samples, (int, np.integer))
+            or int(min_samples) < 1
+        ):
+            raise ValueError("min_samples must be an integer >= 1")
+        if metric not in ("euclidean", "manhattan"):
+            raise ValueError("metric must be 'euclidean' or 'manhattan'")
+
+        self.eps = float(eps)
+        self.min_samples = int(min_samples)
+        self.metric = metric
+
+    def _pairwise_distances(self, x: NDArray[np.float64]) -> NDArray[np.float64]:
+        """Compute exact ``(n, n)`` pairwise distance matrix under ``metric``."""
+        diff = x[:, None, :] - x[None, :, :]
+        if self.metric == "euclidean":
+            return np.sqrt(np.sum(diff * diff, axis=2))
+        return np.sum(np.abs(diff), axis=2)
+
+    def fit(self, features: ArrayLike, targets: ArrayLike | None = None) -> Self:
+        """Identify core samples and expand density-reachable clusters."""
+        del targets
+        x = self._validate_features(features)
+        n_samples, n_features = x.shape
+
+        distances = self._pairwise_distances(x)
+        adjacency = distances <= self.eps
+        neighbors: list[NDArray[np.int64]] = [
+            np.flatnonzero(adjacency[i]).astype(np.int64) for i in range(n_samples)
+        ]
+        is_core = np.array(
+            [len(nbrs) >= self.min_samples for nbrs in neighbors], dtype=bool
+        )
+
+        labels = np.full(n_samples, -1, dtype=np.int64)
+        visited = np.zeros(n_samples, dtype=bool)
+        cluster_id = 0
+
+        for idx in range(n_samples):
+            if visited[idx] or not is_core[idx]:
+                continue
+            visited[idx] = True
+            labels[idx] = cluster_id
+            queue: deque[int] = deque(int(n) for n in neighbors[idx] if int(n) != idx)
+            while queue:
+                curr = queue.popleft()
+                if labels[curr] == -1:
+                    labels[curr] = cluster_id
+                if visited[curr]:
+                    continue
+                visited[curr] = True
+                if is_core[curr]:
+                    for nxt in neighbors[curr]:
+                        nxt_i = int(nxt)
+                        if not visited[nxt_i]:
+                            queue.append(nxt_i)
+            cluster_id += 1
+
+        core_indices = np.flatnonzero(is_core).astype(np.int64)
+        self.labels_ = labels
+        self.core_sample_indices_ = core_indices
+        self.components_ = x[core_indices].copy()
+        self.n_features_in_ = int(n_features)
+        self.n_samples_fit_ = int(n_samples)
+        return self
+
+    def fit_predict(
+        self,
+        features: ArrayLike,
+        targets: ArrayLike | None = None,
+    ) -> NDArray[np.int64]:
+        """Fit ``DBSCAN`` on ``features`` and return cluster labels."""
+        self.fit(features, targets)
+        return self.labels_.copy()

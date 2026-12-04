@@ -5,12 +5,15 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from sklearn.base import clone
+from sklearn.cluster import DBSCAN as SklearnDBSCAN
 from sklearn.cluster import KMeans as SklearnKMeans
+from sklearn.datasets import make_moons
 from sklearn.metrics import adjusted_rand_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from dsm_project.algorithms import (
+    DBSCAN,
     KMeans,
     create_student_algorithm,
     registered_student_algorithms,
@@ -192,3 +195,52 @@ def test_kmeans_matches_sklearn_reference_on_standardized_share_features() -> No
         np.argsort(reference.cluster_centers_[:, 0])
     ]
     np.testing.assert_allclose(student_sorted, ref_sorted, atol=1e-6)
+
+
+def test_dbscan_analytic_core_border_noise_and_validation() -> None:
+    assert "dbscan" in registered_student_algorithms()
+    est = create_student_algorithm("dbscan", eps=1.1, min_samples=3)
+    assert isinstance(est, DBSCAN)
+    assert clone(est).eps == pytest.approx(1.1)
+
+    # Cluster 0: (0,0) and (1,0) core points (>= 3 neighbors within eps=1.1)
+    # Border points: (0,1) [dist((0,1),(1,0))=sqrt(2)>1.1] and (1.9,0)
+    # Noise: (10, 10) isolated outlier -> label -1
+    points = np.array(
+        [
+            [0.0, 0.0],
+            [0.0, 1.0],
+            [1.0, 0.0],
+            [1.9, 0.0],
+            [10.0, 10.0],
+        ]
+    )
+    labels = est.fit_predict(points)
+    np.testing.assert_array_equal(labels, [0, 0, 0, 0, -1])
+    np.testing.assert_array_equal(est.core_sample_indices_, [0, 2])
+    assert est.components_.shape == (2, 2)
+
+    with pytest.raises(ValueError, match="eps"):
+        DBSCAN(eps=0.0)
+    with pytest.raises(ValueError, match="min_samples"):
+        DBSCAN(min_samples=0)
+    with pytest.raises(ValueError, match="metric"):
+        DBSCAN(metric="cosine")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="finite"):
+        DBSCAN().fit([[0.0, np.nan], [1.0, 2.0]])
+
+
+def test_dbscan_separates_moons_and_matches_sklearn() -> None:
+    x_moons, y_moons = make_moons(n_samples=120, noise=0.06, random_state=438)
+    student_db = DBSCAN(eps=0.25, min_samples=5, metric="euclidean").fit(x_moons)
+    sk_db = SklearnDBSCAN(eps=0.25, min_samples=5, metric="euclidean").fit(x_moons)
+
+    np.testing.assert_array_equal(student_db.labels_, sk_db.labels_)
+    np.testing.assert_array_equal(
+        student_db.core_sample_indices_, sk_db.core_sample_indices_
+    )
+    assert adjusted_rand_score(y_moons, student_db.labels_) >= 0.90
+
+    student_l1 = DBSCAN(eps=0.30, min_samples=5, metric="manhattan").fit(x_moons)
+    sk_l1 = SklearnDBSCAN(eps=0.30, min_samples=5, metric="manhattan").fit(x_moons)
+    np.testing.assert_array_equal(student_l1.labels_, sk_l1.labels_)
