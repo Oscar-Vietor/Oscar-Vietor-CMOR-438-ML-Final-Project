@@ -7,10 +7,16 @@ import pytest
 from sklearn.base import clone
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.tree import DecisionTreeClassifier as SklearnDecisionTreeClassifier
+from sklearn.tree import (
+    DecisionTreeClassifier as SklearnDecisionTreeClassifier,
+)
+from sklearn.tree import (
+    DecisionTreeRegressor as SklearnDecisionTreeRegressor,
+)
 
 from dsm_project.algorithms import (
     DecisionTreeClassifier,
+    DecisionTreeRegressor,
     create_student_algorithm,
     registered_student_algorithms,
 )
@@ -215,3 +221,50 @@ def test_tree_matches_reference_inside_configured_pipeline() -> None:
     # Deterministic feature-index tie-breaking can select an equivalent split on small
     # wine subsets, so predictions and balanced accuracy closely align within tolerance.
     assert abs(student_res.metric_value - ref_res.metric_value) <= 0.15
+
+
+def test_decision_tree_regressor_analytic_validation_and_sklearn() -> None:
+    assert "decision_tree_regressor" in registered_student_algorithms()
+    rgr = create_student_algorithm(
+        "decision_tree_regressor", max_depth=1, min_samples_leaf=1
+    )
+    assert isinstance(rgr, DecisionTreeRegressor)
+    assert clone(rgr).max_depth == 1
+
+    # Hand-computable 1D step split at midpoint 2.5 -> leaf means [1.0, 5.0].
+    x = np.array([[1.0], [2.0], [3.0], [4.0]])
+    y = np.array([0.0, 2.0, 4.0, 6.0])
+    stump = DecisionTreeRegressor(max_depth=1).fit(x, y)
+    assert stump.get_depth() == 1
+    assert stump.get_n_leaves() == 2
+    assert stump.tree_.threshold == pytest.approx(2.5)
+    np.testing.assert_allclose(stump.predict([[1.5], [3.5]]), [1.0, 5.0])
+
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        DecisionTreeRegressor().predict([[1.0]])
+    with pytest.raises(ValueError, match="max_depth"):
+        DecisionTreeRegressor(max_depth=0)
+    with pytest.raises(ValueError, match="finite"):
+        DecisionTreeRegressor().fit([[1.0], [2.0]], [1.0, np.nan])
+
+    rng = np.random.default_rng(438)
+    x_reg = rng.normal(size=(120, 4))
+    y_reg = np.where(x_reg[:, 0] > 0.0, 3.0, -2.0) + 0.5 * x_reg[:, 1]
+    student_reg = DecisionTreeRegressor(max_depth=3, min_samples_leaf=5).fit(
+        x_reg[:90], y_reg[:90]
+    )
+    sk_reg = SklearnDecisionTreeRegressor(
+        max_depth=3, min_samples_leaf=5, random_state=438
+    ).fit(x_reg[:90], y_reg[:90])
+    np.testing.assert_allclose(
+        student_reg.predict(x_reg[90:]), sk_reg.predict(x_reg[90:]), atol=1e-12
+    )
+
+    # max_features subsampling is deterministic for a fixed random_state.
+    sub1 = DecisionTreeRegressor(max_depth=3, max_features="sqrt", random_state=42).fit(
+        x_reg, y_reg
+    )
+    sub2 = DecisionTreeRegressor(max_depth=3, max_features="sqrt", random_state=42).fit(
+        x_reg, y_reg
+    )
+    np.testing.assert_array_equal(sub1.predict(x_reg), sub2.predict(x_reg))

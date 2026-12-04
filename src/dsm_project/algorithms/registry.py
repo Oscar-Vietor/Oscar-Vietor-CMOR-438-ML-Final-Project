@@ -9,8 +9,15 @@ from dsm_project.algorithms.linear import BatchLinearRegressor
 from dsm_project.algorithms.student import (
     PCA,
     DecisionTreeClassifier,
+    DecisionTreeRegressor,
+    GradientBoostingClassifier,
+    GradientBoostingRegressor,
     KMeans,
+    KNNClassifier,
+    KNNRegressor,
     LogisticClassifier,
+    RandomForestClassifier,
+    RandomForestRegressor,
     RidgeRegressor,
 )
 
@@ -22,9 +29,16 @@ EstimatorFactory = Callable[..., Any]
 STUDENT_ALGORITHMS: dict[str, EstimatorFactory] = {
     "batch_linear_regression": BatchLinearRegressor,
     "decision_tree_classifier": DecisionTreeClassifier,
+    "decision_tree_regressor": DecisionTreeRegressor,
+    "gradient_boosting_classifier": GradientBoostingClassifier,
+    "gradient_boosting_regressor": GradientBoostingRegressor,
     "kmeans": KMeans,
+    "knn_classifier": KNNClassifier,
+    "knn_regressor": KNNRegressor,
     "logistic_regression": LogisticClassifier,
     "pca": PCA,
+    "random_forest_classifier": RandomForestClassifier,
+    "random_forest_regressor": RandomForestRegressor,
     "ridge_regression": RidgeRegressor,
 }
 

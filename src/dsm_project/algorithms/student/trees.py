@@ -17,7 +17,10 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 
-from dsm_project.algorithms.student._base import _StudentClassifierMixin
+from dsm_project.algorithms.student._base import (
+    _StudentClassifierMixin,
+    _StudentRegressorMixin,
+)
 
 
 @dataclass(frozen=True)
@@ -472,3 +475,351 @@ class DecisionTreeClassifier(_StudentClassifierMixin):
         proba = self.predict_proba(features)
         indices = np.argmax(proba, axis=1)
         return np.asarray(self.classes_[indices])
+
+
+def _resolve_max_features(
+    max_features: int | float | Literal["sqrt", "log2", "third"] | None,
+    n_features: int,
+) -> int:
+    """Resolve ``max_features`` specification into an integer column count."""
+    if max_features is None:
+        return n_features
+    if max_features == "sqrt":
+        return max(1, int(np.sqrt(n_features)))
+    if max_features == "log2":
+        return max(1, int(np.log2(n_features)))
+    if max_features == "third":
+        return max(1, n_features // 3)
+    if isinstance(max_features, bool):
+        raise ValueError("max_features cannot be a boolean")
+    if isinstance(max_features, (int, np.integer)):
+        val = int(max_features)
+        if val < 1 or val > n_features:
+            raise ValueError("integer max_features must be in [1, n_features]")
+        return val
+    if isinstance(max_features, (float, np.floating)):
+        fval = float(max_features)
+        if not np.isfinite(fval) or fval <= 0.0 or fval > 1.0:
+            raise ValueError("float max_features must be in (0.0, 1.0]")
+        return max(1, int(np.ceil(fval * n_features)))
+    raise ValueError(f"Unsupported max_features specification: {max_features!r}")
+
+
+class DecisionTreeRegressor(_StudentRegressorMixin):
+    """Fit a deterministic CART decision-tree regressor via MSE/variance reduction.
+
+    Recursively partitions the feature space using axis-aligned threshold tests
+    :math:`x_j \\le t` that maximize weighted child variance (MSE) reduction.
+    Leaf nodes predict the sample mean of training targets in the leaf.
+
+    Parameters
+    ----------
+    max_depth
+        Optional positive maximum tree depth (``None`` allows unlimited depth).
+    min_samples_split
+        Minimum number of samples required at a node before attempting a split
+        (``>= 2``).
+    min_samples_leaf
+        Minimum number of samples required in both left and right child leaves
+        (``>= 1``).
+    max_features
+        Number or fraction of features to consider at each split (``None``,
+        ``"sqrt"``, ``"log2"``, ``"third"``, positive ``int``, or ``float`` in
+        ``(0.0, 1.0]``).
+    random_state
+        Optional integer seed controlling feature subsampling when
+        ``max_features`` is smaller than ``n_features_in_``.
+    min_impurity_decrease
+        Nonnegative minimum sample-weighted MSE decrease required to split.
+
+    Attributes
+    ----------
+    n_features_in_ : int
+        Number of input features validated during :meth:`fit`.
+    n_samples_fit_ : int
+        Number of training rows observed during :meth:`fit`.
+    tree_ : _TreeNode
+        Fitted root node of the binary regression tree.
+    feature_importances_ : numpy.ndarray of shape (n_features_in_,)
+        Normalized total weighted variance reduction contributed by each feature.
+    max_depth_ : int
+        Actual fitted depth of ``tree_`` (``0`` for a single root leaf).
+    n_leaves_ : int
+        Total number of terminal leaves in ``tree_``.
+    """
+
+    def __init__(
+        self,
+        max_depth: int | None = None,
+        min_samples_split: int = 2,
+        min_samples_leaf: int = 1,
+        max_features: int | float | Literal["sqrt", "log2", "third"] | None = None,
+        random_state: int | None = None,
+        min_impurity_decrease: float = 0.0,
+    ) -> None:
+        if max_depth is not None and (
+            isinstance(max_depth, bool)
+            or not isinstance(max_depth, (int, np.integer))
+            or int(max_depth) < 1
+        ):
+            raise ValueError("max_depth must be None or a positive integer")
+        if (
+            isinstance(min_samples_split, bool)
+            or not isinstance(min_samples_split, (int, np.integer))
+            or int(min_samples_split) < 2
+        ):
+            raise ValueError("min_samples_split must be an integer >= 2")
+        if (
+            isinstance(min_samples_leaf, bool)
+            or not isinstance(min_samples_leaf, (int, np.integer))
+            or int(min_samples_leaf) < 1
+        ):
+            raise ValueError("min_samples_leaf must be an integer >= 1")
+        if isinstance(min_impurity_decrease, bool) or (
+            not np.isfinite(min_impurity_decrease) or min_impurity_decrease < 0.0
+        ):
+            raise ValueError("min_impurity_decrease must be finite and >= 0.0")
+        if isinstance(max_features, bool):
+            raise ValueError("max_features cannot be a boolean")
+        if random_state is not None and (
+            isinstance(random_state, bool)
+            or not isinstance(random_state, (int, np.integer))
+        ):
+            raise ValueError("random_state must be None or an integer")
+
+        self.max_depth = None if max_depth is None else int(max_depth)
+        self.min_samples_split = int(min_samples_split)
+        self.min_samples_leaf = int(min_samples_leaf)
+        self.max_features = max_features
+        self.random_state = None if random_state is None else int(random_state)
+        self.min_impurity_decrease = float(min_impurity_decrease)
+
+    @staticmethod
+    def _mse(targets: NDArray[np.float64]) -> float:
+        """Compute mean squared error (population variance) of ``targets``."""
+        if targets.size == 0:
+            return 0.0
+        centered = targets - float(np.mean(targets))
+        return float(np.mean(centered * centered))
+
+    def _best_split(
+        self,
+        features: NDArray[np.float64],
+        targets: NDArray[np.float64],
+        total_samples: int,
+        n_subfeatures: int,
+        rng: np.random.Generator,
+    ) -> tuple[int, float, float] | None:
+        """Return ``(feature_index, threshold, weighted_decrease)`` or ``None``."""
+        n_samples, n_features = features.shape
+        sum_y = float(np.sum(targets))
+        sum_sq = float(np.sum(targets * targets))
+        node_mse = max(0.0, sum_sq / n_samples - (sum_y / n_samples) ** 2)
+        if node_mse <= 1e-15:
+            return None
+
+        if n_subfeatures < n_features:
+            candidate_features = rng.choice(
+                n_features, size=n_subfeatures, replace=False
+            )
+        else:
+            candidate_features = np.arange(n_features)
+
+        best_gain = -1.0
+        best_feature = -1
+        best_threshold = 0.0
+
+        for col in candidate_features:
+            col_idx = int(col)
+            x_col = features[:, col_idx]
+            order = np.argsort(x_col, kind="mergesort")
+            x_sorted = x_col[order]
+            y_sorted = targets[order]
+
+            distinct = x_sorted[1:] > x_sorted[:-1]
+            if not np.any(distinct):
+                continue
+
+            left_n = np.arange(1, n_samples, dtype=float)
+            right_n = n_samples - left_n
+            valid = (
+                distinct
+                & (left_n >= self.min_samples_leaf)
+                & (right_n >= self.min_samples_leaf)
+            )
+            if not np.any(valid):
+                continue
+
+            left_sum = np.cumsum(y_sorted[:-1])
+            left_sq = np.cumsum(y_sorted[:-1] * y_sorted[:-1])
+            right_sum = sum_y - left_sum
+            right_sq = sum_sq - left_sq
+
+            left_mse = np.maximum(0.0, left_sq / left_n - (left_sum / left_n) ** 2)
+            right_mse = np.maximum(0.0, right_sq / right_n - (right_sum / right_n) ** 2)
+            weighted_child_mse = (left_n * left_mse + right_n * right_mse) / n_samples
+            gains = (n_samples / total_samples) * (node_mse - weighted_child_mse)
+            gains = np.where(valid, gains, -np.inf)
+
+            best_pos = int(np.argmax(gains))
+            gain = float(gains[best_pos])
+            if gain > best_gain + 1e-15:
+                best_gain = gain
+                best_feature = col_idx
+                best_threshold = 0.5 * float(
+                    x_sorted[best_pos] + x_sorted[best_pos + 1]
+                )
+
+        if best_feature < 0 or best_gain < self.min_impurity_decrease - 1e-15:
+            return None
+        if best_gain <= 0.0:
+            return None
+        return best_feature, best_threshold, best_gain
+
+    def _build_tree(
+        self,
+        features: NDArray[np.float64],
+        targets: NDArray[np.float64],
+        *,
+        depth: int,
+        total_samples: int,
+        n_subfeatures: int,
+        rng: np.random.Generator,
+        raw_importances: NDArray[np.float64],
+    ) -> _TreeNode:
+        """Recursively construct CART regression tree nodes."""
+        n_samples = int(features.shape[0])
+        leaf_value = np.array([float(np.mean(targets))], dtype=float)
+        node_mse = self._mse(targets)
+
+        at_max_depth = self.max_depth is not None and depth >= self.max_depth
+        if (
+            at_max_depth
+            or n_samples < self.min_samples_split
+            or n_samples < 2 * self.min_samples_leaf
+            or node_mse <= 1e-15
+        ):
+            return _TreeNode(value=leaf_value, impurity=node_mse, n_samples=n_samples)
+
+        split = self._best_split(
+            features,
+            targets,
+            total_samples=total_samples,
+            n_subfeatures=n_subfeatures,
+            rng=rng,
+        )
+        if split is None:
+            return _TreeNode(value=leaf_value, impurity=node_mse, n_samples=n_samples)
+
+        feat_idx, threshold, gain = split
+        raw_importances[feat_idx] += gain
+        left_mask = features[:, feat_idx] <= threshold
+        right_mask = ~left_mask
+
+        left_child = self._build_tree(
+            features[left_mask],
+            targets[left_mask],
+            depth=depth + 1,
+            total_samples=total_samples,
+            n_subfeatures=n_subfeatures,
+            rng=rng,
+            raw_importances=raw_importances,
+        )
+        right_child = self._build_tree(
+            features[right_mask],
+            targets[right_mask],
+            depth=depth + 1,
+            total_samples=total_samples,
+            n_subfeatures=n_subfeatures,
+            rng=rng,
+            raw_importances=raw_importances,
+        )
+        return _TreeNode(
+            value=leaf_value,
+            impurity=node_mse,
+            n_samples=n_samples,
+            feature_index=feat_idx,
+            threshold=threshold,
+            left=left_child,
+            right=right_child,
+        )
+
+    @classmethod
+    def _tree_stats(cls, node: _TreeNode) -> tuple[int, int]:
+        """Return ``(max_depth, n_leaves)`` of subtree rooted at ``node``."""
+        if node.is_leaf:
+            return 0, 1
+        assert node.left is not None and node.right is not None
+        left_d, left_l = cls._tree_stats(node.left)
+        right_d, right_l = cls._tree_stats(node.right)
+        return 1 + max(left_d, right_d), left_l + right_l
+
+    def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
+        """Fit the CART regression tree on ``(features, targets)``."""
+        array = self._validate_features(features)
+        y = np.asarray(targets, dtype=float)
+        if y.ndim != 1 or y.shape[0] != array.shape[0]:
+            raise ValueError("targets must contain one value per observation")
+        if not np.isfinite(y).all():
+            raise ValueError("targets must contain only finite values")
+
+        n_samples, n_features = array.shape
+        n_subfeatures = _resolve_max_features(self.max_features, n_features)
+        rng = np.random.default_rng(self.random_state)
+        raw_importances = np.zeros(n_features, dtype=float)
+
+        root = self._build_tree(
+            array,
+            y,
+            depth=0,
+            total_samples=n_samples,
+            n_subfeatures=n_subfeatures,
+            rng=rng,
+            raw_importances=raw_importances,
+        )
+        total_imp = float(raw_importances.sum())
+        importances = (
+            raw_importances / total_imp if total_imp > 0.0 else raw_importances
+        )
+        actual_depth, n_leaves = self._tree_stats(root)
+
+        self.n_features_in_ = int(n_features)
+        self.n_samples_fit_ = int(n_samples)
+        self.tree_ = root
+        self.feature_importances_ = np.asarray(importances, dtype=float)
+        self.max_depth_ = int(actual_depth)
+        self.n_leaves_ = int(n_leaves)
+        return self
+
+    def get_depth(self) -> int:
+        """Return the fitted maximum depth of the decision tree."""
+        if not hasattr(self, "tree_"):
+            raise RuntimeError("fit must be called before get_depth")
+        return int(self.max_depth_)
+
+    def get_n_leaves(self) -> int:
+        """Return the number of terminal leaf nodes in the fitted tree."""
+        if not hasattr(self, "tree_"):
+            raise RuntimeError("fit must be called before get_n_leaves")
+        return int(self.n_leaves_)
+
+    def _predict_row(self, row: NDArray[np.float64]) -> float:
+        """Traverse ``tree_`` for a single observation row."""
+        node = self.tree_
+        while not node.is_leaf:
+            assert node.feature_index is not None and node.threshold is not None
+            assert node.left is not None and node.right is not None
+            if row[node.feature_index] <= node.threshold:
+                node = node.left
+            else:
+                node = node.right
+        return float(node.value[0])
+
+    def predict(self, features: ArrayLike) -> NDArray[np.float64]:
+        """Predict continuous target values for each row in ``features``."""
+        if not hasattr(self, "tree_"):
+            raise RuntimeError("fit must be called before predict")
+        array = self._validate_features(features)
+        if array.shape[1] != self.n_features_in_:
+            raise ValueError("features have the wrong shape for this fitted model")
+        return np.array([self._predict_row(row) for row in array], dtype=float)
