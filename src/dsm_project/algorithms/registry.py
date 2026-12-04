@@ -7,6 +7,7 @@ from typing import Any
 
 from dsm_project.algorithms.linear import BatchLinearRegressor
 from dsm_project.algorithms.student import (
+    PCA,
     DecisionTreeClassifier,
     KMeans,
     LogisticClassifier,
@@ -23,6 +24,7 @@ STUDENT_ALGORITHMS: dict[str, EstimatorFactory] = {
     "decision_tree_classifier": DecisionTreeClassifier,
     "kmeans": KMeans,
     "logistic_regression": LogisticClassifier,
+    "pca": PCA,
     "ridge_regression": RidgeRegressor,
 }
 

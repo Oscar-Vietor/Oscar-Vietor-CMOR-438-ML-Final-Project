@@ -8,6 +8,7 @@ from dsm_project.algorithms.registry import (
     registered_student_algorithms,
 )
 from dsm_project.algorithms.student import (
+    PCA,
     DecisionTreeClassifier,
     KMeans,
     LogisticClassifier,
@@ -22,6 +23,7 @@ __all__ = [
     "LogisticClassifier",
     "MajorityClassifier",
     "MeanRegressor",
+    "PCA",
     "RidgeRegressor",
     "create_student_algorithm",
     "registered_student_algorithms",
