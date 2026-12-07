@@ -80,7 +80,7 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
     assert "SYNTHETIC FIXTURE" in ui_resp.text
     assert "renderErrorSummary" in ui_resp.text
     health = health_resp.json()
-    assert client.app.version == "1.0.1"
+    assert client.app.version == "1.0.2"
     assert health["status"] == "ok"
     assert health["model"] == "ridge_regression"
     assert health["schema_version"] == 1
@@ -170,6 +170,37 @@ def test_student_service_rejects_malformed_and_missing_artifacts(
             ]
         },
     )
-    assert extreme_resp.status_code == 200
-    clipped_rates = extreme_resp.json()["predicted_dissolution_rate_pct"]
-    assert all(0.0 <= rate <= 100.0 for rate in clipped_rates)
+    assert extreme_resp.status_code == 422
+
+    extreme_record_resp = client.post(
+        "/predict",
+        json={
+            "record": {
+                col: val
+                for col, val in zip(
+                    PRE_OUTCOME_FEATURE_COLUMNS,
+                    [-1.0, 15.0, 3.0, 22.0, 45.0, 101.0],
+                    strict=True,
+                )
+            }
+        },
+    )
+    assert extreme_record_resp.status_code == 422
+
+
+def test_save_bundle_refuses_student_manifest_directory(tmp_path: Path) -> None:
+    _, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "student_bundle",
+        data_path=FIXTURE_CSV,
+    )
+    config = load_config("configs/example.toml")
+    dataset = load_project_dataset(config)
+    result = fit_supervised_candidate(
+        dataset,
+        config,
+        task_name="classification",
+        model_name="logistic_regression",
+    )
+    with pytest.raises(ValueError, match="manifest.json"):
+        save_bundle(result, dataset, config, saved_dir)
+    assert not (saved_dir / "model.joblib").exists()

@@ -34,6 +34,11 @@ def save_bundle(
     """Write a model and human-readable metadata into one artifact directory."""
 
     output = Path(directory)
+    if (output / "manifest.json").exists():
+        raise ValueError(
+            "Refusing to write joblib bundle into directory with "
+            f"manifest.json: {output}"
+        )
     output.mkdir(parents=True, exist_ok=True)
     model_path = output / "model.joblib"
     metadata_path = output / "metadata.json"

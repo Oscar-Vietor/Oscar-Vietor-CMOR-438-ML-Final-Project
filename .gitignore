@@ -1,6 +1,5 @@
 .DS_Store
 .env
-GEMINI.md
 .idea/
 .venv/
 .vscode/settings.json
