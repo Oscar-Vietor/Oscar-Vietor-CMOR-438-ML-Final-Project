@@ -4,7 +4,7 @@
 
 - **Primary operational role:** Reproducible batch data-pipeline execution (`scripts/pull_*.py`, `scripts/build_*_clean.py`, `scripts/build_bibb_modeling_table.py`), portable student model artifact generation (`scripts/build_student_artifact.py`), bounded FastAPI inference & drift monitoring (`dsm_project.service.app.create_app`, `scripts/serve_api.py`), and batch drift auditing (`scripts/check_drift.py`).
 - **Payload & freshness boundaries:**
-  - `POST /predict` validates `1` to `1,000` finite numeric feature rows or named records (`extra="forbid"`).
+  - `POST /predict` validates `1` to `1,000` finite numeric feature rows or named records (`extra="forbid"`), enforcing `[0.0, 100.0]` percentage input bounds (HTTP `422` on out-of-range inputs) alongside `[0.0, 100.0]` prediction clipping.
   - `POST /monitoring/drift` evaluates `1` to `5,000` rows against the artifact's training `reference_stats` (`z_score`, `variance_ratio`, `out_of_range_rate`, `missing_rate`, and quartile `psi`).
   - *Freshness cadence:* Upstream official statistical releases update annually (`BLS lu` annual average, `BIBB DAZUBI` & `Destatis 21211` December 31 census, `DOL Apprenticeship` fiscal/program year).
 
@@ -92,7 +92,7 @@ Exit code is `0` when status is `"ok"` or `"warning"`, and `2` when `"alert"` is
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Upstream source schema drift | Non-zero exit in `build_*_clean.py` or missing column in `build_bibb_modeling_table.py` | `@Oscar-Vietor` | Inspect workbook/HTML headers vs. `src/dsm_project/data/` | Upstream renamed column or shifted sheet | Update schema matcher cleanly, add regression test, rebuild `data/finalized/` |
 | Multiple-of-3 / suppression spike | `non_multiple_of_3_cells > 0` or sudden rise in `*` / `-1` / `suppressed_pii` counts | `@Oscar-Vietor` | Inspect `summary.json` status breakdown | New upstream suppression threshold or reporting anomaly (e.g., NRW 2024 MFA) | Tag caution flag, isolate slice from modeling view, document in `DATASET_CARD.md` |
-| HTTP `422` spike on `/predict` | Validation errors on `/predict` | `@Oscar-Vietor` | Compare caller keys/order against `GET /model` `feature_names` | Caller sent `"*"`/`NaN`, missing/unknown keys, or wrong column count | Reject malformed rows cleanly; keep service pinned to validated bundle |
+| HTTP `422` spike on `/predict` | Validation errors on `/predict` | `@Oscar-Vietor` | Compare caller keys/order and `[0.0, 100.0]` bounds against `GET /model` `feature_names` | Caller sent `"*"`/`NaN`, out-of-range percentages (`< 0` or `> 100`), missing/unknown keys, or wrong column count | Reject malformed rows cleanly; keep service pinned to validated bundle |
 | Feature drift `"alert"` | `scripts/check_drift.py` exit code `2` or `/monitoring/drift` `status == "alert"` | `@Oscar-Vietor` | Inspect `features[col]` (`z_score`, `psi`, `out_of_range_rate`, `missing_rate`) | Cohort demographic shift, uncleaned suppression tokens, or unit mismatch | Audit incoming slice; retrain/re-evaluate candidate bundle on updated census before promotion |
 | Missing or corrupt artifact | `FileNotFoundError` or `ValueError` on `create_app` startup | `@Oscar-Vietor` | Check `manifest.json` (`schema_version == 1`) & `weights.npz` | Incomplete build or schema mismatch | Re-run `scripts/build_student_artifact.py` or point `--artifact` to prior verified bundle directory |
 
