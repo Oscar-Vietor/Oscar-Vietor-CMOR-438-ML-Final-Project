@@ -59,17 +59,17 @@ def test_student_and_reference_estimators_share_the_evaluation_boundary() -> Non
     config, dataset = configured_example()
     estimator = make_pipeline(
         StandardScaler(),
-        create_student_algorithm("batch_linear_regression", learning_rate=0.05),
+        create_student_algorithm("ridge_regression", alpha=1.0),
     )
     result = evaluate_supervised_estimator(
         dataset,
         config,
         task_name="regression",
-        estimator_name="student:batch_linear_regression",
+        estimator_name="student:ridge_regression",
         estimator=estimator,
     )
 
-    assert result.model_name == "student:batch_linear_regression"
+    assert result.model_name == "student:ridge_regression"
     assert np.isfinite(result.metric_value)
 
 
