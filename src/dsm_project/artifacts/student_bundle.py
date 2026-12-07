@@ -399,9 +399,9 @@ def _validate_inference_matrix(
         missing_cols = [col for col in feature_names if col not in features.columns]
         if missing_cols:
             raise ValueError(f"Missing required feature columns: {missing_cols}")
-        array = features[feature_names].to_numpy(dtype=np.float64)
+        array = np.ascontiguousarray(features[feature_names].to_numpy(dtype=np.float64))
     else:
-        array = np.asarray(features, dtype=np.float64)
+        array = np.ascontiguousarray(np.asarray(features, dtype=np.float64))
 
     if array.ndim != 2 or array.shape[0] < 1:
         raise ValueError("features must be a non-empty 2D array")

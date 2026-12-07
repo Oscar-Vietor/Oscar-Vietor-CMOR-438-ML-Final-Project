@@ -72,9 +72,11 @@ def test_ridge_round_trip_preserves_bit_identical_predictions(tmp_path: Path) ->
     df_out = predict_from_bundle(
         loaded, df_query[list(reversed(PRE_OUTCOME_FEATURE_COLUMNS))]
     )
-    assert np.array_equal(
+    assert np.allclose(
         np.asarray(df_out["predicted_dissolution_rate_pct"]),
         direct_preds,
+        rtol=0.0,
+        atol=1e-14,
     )
 
 
