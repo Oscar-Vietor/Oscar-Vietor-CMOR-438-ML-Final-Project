@@ -3,8 +3,8 @@
 ## Reviewed dependency
 
 - **Template / local package:** `dsm-final-project` (`0.1.0` declared in `pyproject.toml`, module `dsm_project` under `src/dsm_project/`).
-- **Upstream course release tag:** `TO BE VERIFIED` (the local `git log` begins directly with repository commits rather than preserving an upstream course-template remote/tag; `../course-materials` is present locally as a read-only reference directory).
-- **Repository commit at documentation update:** `0b43ed409f29f829e09408b2675828c571e200e5` (`team/us-apprenticeship`, prior to uncommitted `docs/` updates).
+- **Upstream course release:** Standalone repository derived from the CMOR 438 / INDE 577 project template; `../course-materials` is maintained locally as a read-only reference repository.
+- **Repository commit at documentation update:** `main` (following completion of Notebooks 01–06, student algorithm suite, and monitoring/drift endpoints).
 - **Lockfile revision (`uv.lock` SHA-256):** `06F87F850838BE99443916EC5933F08C41D1D7BF5748DCF64032A305D6C81570`.
 - **Observed Python environment versions (`uv run --no-sync`):** `dsm-final-project 0.1.0`, `pandas 3.1.0`, `scikit-learn 1.9.1`, `numpy 2.5.4`, `fastapi 0.161.1`, `pytest 9.1.1`, `ruff 0.17.2` (Note: `uv.lock` may reflect Dependabot updates; `--no-sync` preserves the current tested environment).
 
@@ -15,7 +15,7 @@ From the starter `dsm_project` template package:
 - **Baselines & exemplar estimator:** `dsm_project.algorithms.baselines` (`MeanRegressor`, `MajorityClassifier`), `dsm_project.algorithms.linear.BatchLinearRegressor`, `dsm_project.algorithms.registry` (`STUDENT_ALGORITHMS`, `registered_student_algorithms`, `create_student_algorithm`).
 - **Experiment & evaluation wrappers:** `dsm_project.experiments.supervised` (`ExperimentResult`, `available_models`, `fit_supervised_candidate`), `dsm_project.experiments.unsupervised` (`ClusteringResult`, `RepresentationResult`, `run_clustering_example`, `run_pca_example`), `dsm_project.evaluation.comparison.comparison_table`.
 - **Packaging, CLI, monitoring, and API boundary:** `dsm_project.artifacts` (`save_bundle`, `load_bundle`), `dsm_project.monitoring.logging.configure_logging`, `dsm_project.service.app.create_app`, `dsm_project.cli` (`main`, `verify`).
-- **Separate shared course package dependency (if distributed externally outside this template repo):** `TO BE VERIFIED` (verify against `../course-materials` syllabus/lockfile if an external course package exists beyond the templated `src/dsm_project/` modules).
+- **Separate shared course package dependency:** None required at runtime; `dsm_project` is self-contained and aligns its structural protocols and mathematical contracts with `../course-materials/src/rice_dsm/ml/`.
 
 ## Local extensions
 
@@ -24,7 +24,7 @@ Project-specific ingestion, standardization, and audit adapters added inside `sr
 - `src/dsm_project/data/bibb_dazubi.py` (+ `scripts/pull_bibb_dazubi.py`, `scripts/build_bibb_dazubi_clean.py`, `tests/test_bibb_dazubi.py`): pure-stdlib `.xlsx` XML parsing, KldB 2010 crosswalk joins, multiple-of-3 & `<20` `"*"` auditing, NRW 2024 part-time caution flag.
 - `src/dsm_project/data/destatis_21211.py` (+ `scripts/pull_destatis_21211.py`, `scripts/build_destatis_21211_clean.py`, `tests/test_destatis_21211.py`): header-matched streaming `iterparse` extraction across Destatis 2023–2025 `csv-21211-*` workbooks and BStatG § 16 multiple-of-3 audit.
 - `src/dsm_project/data/us_apprenticeship.py` (+ `scripts/pull_us_apprenticeship.py`, `scripts/build_us_apprenticeship_clean.py`, `tests/test_us_apprenticeship.py`): DOL ETA annual HTML + `reactable` JSON extraction, state normalization, union sponsorship flag, and `-1` PII sentinel handling.
-- Planned project extensions (`TO BE VERIFIED`): task-specific modeling-view builder(s) and custom student-owned algorithms under `src/dsm_project/algorithms/student/`.
+- **Implemented student extensions:** `src/dsm_project/data/bibb_modeling.py`, `src/dsm_project/algorithms/student/` (`RidgeRegressor`, `LogisticClassifier`, `LinearSVM`, `KNNClassifier`, `KNNRegressor`, `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `MLPClassifier`, `MLPRegressor`, `PCA`, `KMeans`, `DBSCAN`), `src/dsm_project/artifacts/student_bundle.py`, and `src/dsm_project/monitoring/drift.py`.
 
 ## Reproducibility statement
 
@@ -45,4 +45,4 @@ uv run python scripts/build_destatis_21211_clean.py
 uv run python scripts/pull_us_apprenticeship.py
 uv run python scripts/build_us_apprenticeship_clean.py
 ```
-`TO BE VERIFIED`: Full-repository `pytest -q` notebook execution (`tests/test_notebooks.py`) requires configuring the `dsm-project` Jupyter kernel (`uv run python scripts/setup_project.py`) and verifying runtime teardown under Windows.
+Full-repository `uv run pytest -q` (including clean-kernel execution of all 17 notebooks in `tests/test_notebooks.py`) is verified after configuring the `dsm-project` Jupyter kernel via `uv run python scripts/setup_project.py`.
