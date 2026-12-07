@@ -1,6 +1,17 @@
 name: Container system test
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "configs/**"
+      - "Dockerfile"
+      - "compose.yaml"
+      - "uv.lock"
+      - "pyproject.toml"
+      - ".github/workflows/system-test.yml"
   pull_request:
     paths:
       - "src/**"
@@ -41,6 +52,13 @@ jobs:
           done
           docker logs dsm-project
           exit 1
+
+      - name: Smoke check POST /predict
+        run: |
+          curl --fail --silent --show-error \
+            -X POST http://127.0.0.1:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"rows": [[33.8, 16.4, 3.0, 20.5, 43.4, 28.0]]}'
 
       - name: Preserve service logs
         if: always()

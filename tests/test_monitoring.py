@@ -198,6 +198,32 @@ def test_serve_api_and_cli_expose_audit_log_flag(tmp_path: Path) -> None:
     assert cli_args.audit_log == audit_path
 
 
+def test_monitoring_drift_all_null_feature_returns_200_valid_json(
+    tmp_path: Path,
+) -> None:
+    _, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "student_bundle",
+        data_path=FIXTURE_CSV,
+    )
+    client = TestClient(create_app(saved_dir))
+
+    rows = [
+        [None, 16.4, 3.0, 20.5, 43.4, 28.0],
+        [None, 17.0, 3.2, 21.0, 42.0, 29.0],
+    ]
+    resp = client.post("/monitoring/drift", json={"rows": rows})
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["status"] == "alert"
+    col_name = PRE_OUTCOME_FEATURE_COLUMNS[0]
+    assert col_name in payload["alerts"]
+    col_report = payload["features"][col_name]
+    assert col_report["missing_rate"] == pytest.approx(1.0)
+    assert col_report["incoming_mean"] is None
+    assert col_report["z_score"] is None
+    assert col_report["psi"] is None
+
+
 def test_simulate_incident_drill_reproduces_alert_and_recovery(tmp_path: Path) -> None:
     import importlib.util
 

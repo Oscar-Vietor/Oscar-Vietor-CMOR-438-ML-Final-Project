@@ -12,7 +12,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupShuffleSplit
 
 from dsm_project.data.bibb_dazubi import clean_text
 from dsm_project.data.destatis_21211 import compute_sha256
@@ -129,7 +128,8 @@ def assign_grouped_train_test_split(
         Fraction of groups assigned to the holdout partition, strictly in
         ``(0, 1)``.
     random_state
-        Seed passed to :class:`~sklearn.model_selection.GroupShuffleSplit`.
+        Seed passed to :func:`numpy.random.default_rng` for deterministic
+        group shuffling.
 
     Returns
     -------
@@ -154,12 +154,18 @@ def assign_grouped_train_test_split(
     if not 0.0 < float(test_fraction) < 1.0:
         raise ValueError("test_fraction must lie strictly between zero and one")
 
-    splitter = GroupShuffleSplit(
-        n_splits=1,
-        test_size=float(test_fraction),
-        random_state=int(random_state),
-    )
-    train_idx, test_idx = next(splitter.split(frame, groups=frame[group_column]))
+    groups = frame[group_column].to_numpy()
+    unique_groups = np.unique(groups)
+    n_groups = len(unique_groups)
+    n_test = max(1, min(n_groups - 1, int(np.ceil(float(test_fraction) * n_groups))))
+
+    rng = np.random.default_rng(int(random_state))
+    shuffled_groups = rng.permutation(unique_groups)
+    test_groups = shuffled_groups[:n_test]
+
+    is_test = np.isin(groups, test_groups)
+    train_idx = np.flatnonzero(~is_test)
+    test_idx = np.flatnonzero(is_test)
     return np.asarray(train_idx, dtype=int), np.asarray(test_idx, dtype=int)
 
 

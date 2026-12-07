@@ -27,11 +27,14 @@ from dsm_project.algorithms.student import (
 
 EstimatorFactory = Callable[..., Any]
 
-# The transparent linear regressor is the completed exemplar. Students add
-# reviewed implementations here; trusted-library references do not belong in
-# this mapping.
-STUDENT_ALGORITHMS: dict[str, EstimatorFactory] = {
+# The transparent linear regressor is the template exemplar; keep it separate
+# from STUDENT_ALGORITHMS so the student registry contains only pure-NumPy
+# student estimators.
+TEMPLATE_ALGORITHMS: dict[str, EstimatorFactory] = {
     "batch_linear_regression": BatchLinearRegressor,
+}
+
+STUDENT_ALGORITHMS: dict[str, EstimatorFactory] = {
     "dbscan": DBSCAN,
     "decision_tree_classifier": DecisionTreeClassifier,
     "decision_tree_regressor": DecisionTreeRegressor,

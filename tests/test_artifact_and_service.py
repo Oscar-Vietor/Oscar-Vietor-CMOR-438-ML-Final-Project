@@ -77,12 +77,19 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
     assert "summary-card" in ui_resp.text
     assert "gauge-marker" in ui_resp.text
     assert "View Raw JSON Response" in ui_resp.text
+    assert "SYNTHETIC FIXTURE" in ui_resp.text
+    assert "renderErrorSummary" in ui_resp.text
     health = health_resp.json()
+    assert client.app.version == "1.0.1"
     assert health["status"] == "ok"
     assert health["model"] == "ridge_regression"
     assert health["schema_version"] == 1
     assert health["n_features"] == 6
     assert health["q75_threshold"] == pytest.approx(bundle.manifest["q75_threshold"])
+    assert (
+        health["is_offline_fixture"]
+        == (bundle.manifest["data_provenance"]["is_offline_fixture"])
+    )
 
     model_resp = client.get("/model")
     assert model_resp.status_code == 200
@@ -153,3 +160,16 @@ def test_student_service_rejects_malformed_and_missing_artifacts(
         ).status_code
         == 422
     )
+
+    extreme_resp = client.post(
+        "/predict",
+        json={
+            "rows": [
+                [-1000.0, -1000.0, -1000.0, -1000.0, -1000.0, -1000.0],
+                [1000.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0],
+            ]
+        },
+    )
+    assert extreme_resp.status_code == 200
+    clipped_rates = extreme_resp.json()["predicted_dissolution_rate_pct"]
+    assert all(0.0 <= rate <= 100.0 for rate in clipped_rates)

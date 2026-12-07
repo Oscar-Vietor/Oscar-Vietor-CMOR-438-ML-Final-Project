@@ -16,7 +16,7 @@ from sklearn.ensemble import (
 )
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.metrics import balanced_accuracy_score, root_mean_squared_error
-from sklearn.model_selection import GroupShuffleSplit, train_test_split
+from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.neural_network import MLPClassifier, MLPRegressor
 from sklearn.pipeline import make_pipeline
@@ -26,6 +26,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from dsm_project.config import ProjectConfig
 from dsm_project.contracts import ProjectDataset, TaskKind
+from dsm_project.data.bibb_modeling import assign_grouped_train_test_split
 
 
 @dataclass(frozen=True)
@@ -215,15 +216,12 @@ def _split_indices(
             raise ValueError(
                 f"Split group column {group_col_name!r} requires at least two groups"
             )
-        splitter = GroupShuffleSplit(
-            n_splits=1,
-            test_size=test_fraction,
+        return assign_grouped_train_test_split(
+            observations,
+            group_column=group_col_name,
+            test_fraction=test_fraction,
             random_state=seed,
         )
-        train_idx, test_idx = next(
-            splitter.split(observations, groups=observations[group_col_name])
-        )
-        return np.asarray(train_idx, dtype=int), np.asarray(test_idx, dtype=int)
 
     indices = np.arange(len(observations))
     stratify: Any = targets if task_kind is TaskKind.CLASSIFICATION else None

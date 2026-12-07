@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +11,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+
+
+def _finite_or_none(value: float) -> float | None:
+    """Return ``value`` when finite, or ``None`` for strict JSON serialization."""
+    return float(value) if math.isfinite(value) else None
 
 
 def _quartile_psi(
@@ -155,17 +161,17 @@ def evaluate_feature_drift(
 
         feature_reports[col] = {
             "status": feat_status,
-            "incoming_mean": inc_mean,
-            "incoming_std": inc_std,
-            "incoming_min": inc_min,
-            "incoming_max": inc_max,
-            "reference_mean": ref_mean,
-            "reference_std": ref_std,
-            "z_score": z_score,
-            "variance_ratio": variance_ratio,
-            "out_of_range_rate": out_of_range_rate,
-            "missing_rate": missing_rate,
-            "psi": psi,
+            "incoming_mean": _finite_or_none(inc_mean),
+            "incoming_std": _finite_or_none(inc_std),
+            "incoming_min": _finite_or_none(inc_min),
+            "incoming_max": _finite_or_none(inc_max),
+            "reference_mean": _finite_or_none(ref_mean),
+            "reference_std": _finite_or_none(ref_std),
+            "z_score": _finite_or_none(z_score),
+            "variance_ratio": _finite_or_none(variance_ratio),
+            "out_of_range_rate": _finite_or_none(out_of_range_rate),
+            "missing_rate": _finite_or_none(missing_rate),
+            "psi": _finite_or_none(psi),
         }
 
     overall_status = "alert" if alerts else ("warning" if warnings else "ok")
