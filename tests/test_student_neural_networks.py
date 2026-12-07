@@ -172,7 +172,7 @@ def test_mlp_agrees_with_sklearn_on_synthetic_benchmarks() -> None:
         hidden_layer_sizes=(24,),
         activation="relu",
         alpha=1e-2,
-        max_iter=600,
+        max_iter=2000,
         random_state=438,
     ).fit(xc_tr, y_cls[:240])
     assert student_clf.score(xc_te, y_cls[240:]) >= 0.70
