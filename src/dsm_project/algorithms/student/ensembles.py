@@ -293,6 +293,7 @@ class RandomForestClassifier(_StudentClassifierMixin):
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
         max_features: int | float | Literal["sqrt", "log2", "third"] | None = "sqrt",
+        oob_score: bool = False,
         random_state: int | None = None,
     ) -> None:
         _validate_forest_params(
@@ -300,11 +301,14 @@ class RandomForestClassifier(_StudentClassifierMixin):
         )
         if isinstance(max_features, bool):
             raise ValueError("max_features cannot be a boolean")
+        if not isinstance(oob_score, (bool, np.bool_)):
+            raise ValueError("oob_score must be a boolean")
         self.n_estimators = int(n_estimators)
         self.max_depth = None if max_depth is None else int(max_depth)
         self.min_samples_split = int(min_samples_split)
         self.min_samples_leaf = int(min_samples_leaf)
         self.max_features = max_features
+        self.oob_score = bool(oob_score)
         self.random_state = None if random_state is None else int(random_state)
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
@@ -316,6 +320,8 @@ class RandomForestClassifier(_StudentClassifierMixin):
             self.min_samples_leaf,
             self.random_state,
         )
+        if not isinstance(self.oob_score, (bool, np.bool_)):
+            raise ValueError("oob_score must be a boolean")
         array = self._validate_features(features)
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
@@ -333,6 +339,9 @@ class RandomForestClassifier(_StudentClassifierMixin):
 
         estimators: list[_RFClassificationTree] = []
         importances = np.zeros(n_features, dtype=float)
+        oob_proba_sum = np.zeros((n_samples, n_classes), dtype=float)
+        oob_counts = np.zeros(n_samples, dtype=np.int64)
+
         for _ in range(self.n_estimators):
             boot_idx = rng.integers(0, n_samples, size=n_samples)
             tree_rng = np.random.default_rng(int(rng.integers(0, 2**31 - 1)))
@@ -349,12 +358,28 @@ class RandomForestClassifier(_StudentClassifierMixin):
             )
             estimators.append(tree)
             importances += tree.feature_importances_
+            if self.oob_score:
+                oob_mask = np.ones(n_samples, dtype=bool)
+                oob_mask[boot_idx] = False
+                if np.any(oob_mask):
+                    oob_proba_sum[oob_mask] += tree.predict_proba(array[oob_mask])
+                    oob_counts[oob_mask] += 1
 
         self.estimators_ = estimators
         self.classes_ = classes
         self.n_classes_ = n_classes
         self.n_features_in_ = int(n_features)
         self.feature_importances_ = importances / self.n_estimators
+        if self.oob_score:
+            oob_df = np.full((n_samples, n_classes), np.nan, dtype=float)
+            valid = oob_counts > 0
+            oob_df[valid] = oob_proba_sum[valid] / oob_counts[valid, None]
+            self.oob_decision_function_ = oob_df
+            self.oob_score_ = (
+                float(np.mean(np.argmax(oob_df[valid], axis=1) == y_encoded[valid]))
+                if np.any(valid)
+                else 0.0
+            )
         return self
 
     def predict_proba(self, features: ArrayLike) -> NDArray[np.float64]:
@@ -410,6 +435,7 @@ class RandomForestRegressor(_StudentRegressorMixin):
         min_samples_split: int = 2,
         min_samples_leaf: int = 1,
         max_features: int | float | Literal["sqrt", "log2", "third"] | None = "third",
+        oob_score: bool = False,
         random_state: int | None = None,
     ) -> None:
         _validate_forest_params(
@@ -417,11 +443,14 @@ class RandomForestRegressor(_StudentRegressorMixin):
         )
         if isinstance(max_features, bool):
             raise ValueError("max_features cannot be a boolean")
+        if not isinstance(oob_score, (bool, np.bool_)):
+            raise ValueError("oob_score must be a boolean")
         self.n_estimators = int(n_estimators)
         self.max_depth = None if max_depth is None else int(max_depth)
         self.min_samples_split = int(min_samples_split)
         self.min_samples_leaf = int(min_samples_leaf)
         self.max_features = max_features
+        self.oob_score = bool(oob_score)
         self.random_state = None if random_state is None else int(random_state)
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
@@ -433,6 +462,8 @@ class RandomForestRegressor(_StudentRegressorMixin):
             self.min_samples_leaf,
             self.random_state,
         )
+        if not isinstance(self.oob_score, (bool, np.bool_)):
+            raise ValueError("oob_score must be a boolean")
         array = self._validate_features(features)
         y = np.asarray(targets, dtype=float)
         if y.ndim != 1 or y.shape[0] != array.shape[0]:
@@ -446,6 +477,9 @@ class RandomForestRegressor(_StudentRegressorMixin):
 
         estimators: list[DecisionTreeRegressor] = []
         importances = np.zeros(n_features, dtype=float)
+        oob_pred_sum = np.zeros(n_samples, dtype=float)
+        oob_counts = np.zeros(n_samples, dtype=np.int64)
+
         for _ in range(self.n_estimators):
             boot_idx = rng.integers(0, n_samples, size=n_samples)
             tree_seed = int(rng.integers(0, 2**31 - 1))
@@ -458,10 +492,31 @@ class RandomForestRegressor(_StudentRegressorMixin):
             ).fit(array[boot_idx], y[boot_idx])
             estimators.append(tree)
             importances += tree.feature_importances_
+            if self.oob_score:
+                oob_mask = np.ones(n_samples, dtype=bool)
+                oob_mask[boot_idx] = False
+                if np.any(oob_mask):
+                    oob_pred_sum[oob_mask] += tree.predict(array[oob_mask])
+                    oob_counts[oob_mask] += 1
 
         self.estimators_ = estimators
         self.n_features_in_ = int(n_features)
         self.feature_importances_ = importances / self.n_estimators
+        if self.oob_score:
+            oob_pred = np.full(n_samples, np.nan, dtype=float)
+            valid = oob_counts > 0
+            oob_pred[valid] = oob_pred_sum[valid] / oob_counts[valid]
+            self.oob_prediction_ = oob_pred
+            if np.any(valid):
+                ss_res = float(np.sum((y[valid] - oob_pred[valid]) ** 2))
+                ss_tot = float(np.sum((y[valid] - np.mean(y[valid])) ** 2))
+                self.oob_score_ = (
+                    (1.0 - ss_res / ss_tot)
+                    if ss_tot > 0.0
+                    else (1.0 if ss_res == 0.0 else 0.0)
+                )
+            else:
+                self.oob_score_ = 0.0
         return self
 
     def predict(self, features: ArrayLike) -> NDArray[np.float64]:
@@ -615,6 +670,20 @@ class GradientBoostingRegressor(_StudentRegressorMixin):
         self.train_loss_ = train_loss
         self.n_features_in_ = int(n_features)
         return self
+
+    def staged_predict(self, features: ArrayLike) -> list[NDArray[np.float64]]:
+        """Return cumulative predictions after each boosting stage."""
+        if not hasattr(self, "estimators_"):
+            raise RuntimeError("fit must be called before staged_predict")
+        array = self._validate_features(features)
+        if array.shape[1] != self.n_features_in_:
+            raise ValueError("features have the wrong shape for this fitted model")
+        preds = np.full(array.shape[0], self.init_prediction_, dtype=float)
+        stages: list[NDArray[np.float64]] = []
+        for tree in self.estimators_:
+            preds = preds + self.learning_rate * tree.predict(array)
+            stages.append(preds.copy())
+        return stages
 
     def predict(self, features: ArrayLike) -> NDArray[np.float64]:
         """Predict continuous targets from the additive tree expansion."""
@@ -805,6 +874,28 @@ class GradientBoostingClassifier(_StudentClassifierMixin):
         self.train_loss_ = train_loss
         self.n_features_in_ = int(n_features)
         return self
+
+    def staged_predict_proba(self, features: ArrayLike) -> list[NDArray[np.float64]]:
+        """Return cumulative class probabilities after each boosting stage."""
+        if not hasattr(self, "estimators_"):
+            raise RuntimeError("fit must be called before staged_predict_proba")
+        array = self._validate_features(features)
+        if array.shape[1] != self.n_features_in_:
+            raise ValueError("features have the wrong shape for this fitted model")
+        logits = np.full(array.shape[0], self.init_logit_, dtype=float)
+        stages: list[NDArray[np.float64]] = []
+        for tree in self.estimators_:
+            logits = logits + self.learning_rate * tree.predict(array)
+            pos_prob = _sigmoid(logits)
+            stages.append(np.column_stack([1.0 - pos_prob, pos_prob]))
+        return stages
+
+    def staged_predict(self, features: ArrayLike) -> list[NDArray[np.generic]]:
+        """Return cumulative predicted class labels after each boosting stage."""
+        return [
+            np.asarray(self.classes_[(proba[:, 1] >= 0.5).astype(int)])
+            for proba in self.staged_predict_proba(features)
+        ]
 
     def predict_proba(self, features: ArrayLike) -> NDArray[np.float64]:
         """Predict binary class probabilities from the additive log-odds model."""
