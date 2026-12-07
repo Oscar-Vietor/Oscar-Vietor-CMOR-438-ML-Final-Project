@@ -107,3 +107,31 @@ def test_student_modules_have_no_sklearn_or_external_ml_imports() -> None:
             if stripped.startswith(("import ", "from ")):
                 for pkg in forbidden:
                     assert pkg not in stripped, f"{py_file.name}: {stripped}"
+
+
+def test_student_estimators_reject_invalid_set_params() -> None:
+    for name in registered_student_algorithms():
+        if name == "batch_linear_regression":
+            continue
+        est = create_student_algorithm(name)
+        with pytest.raises(ValueError, match="Invalid parameter"):
+            est.set_params(not_a_real_hyperparameter=123)
+
+    x = np.array([[0.0, 1.0], [1.0, 0.0], [2.0, 1.0], [3.0, 0.0]])
+    y_reg = np.array([0.0, 1.0, 2.0, 3.0])
+    y_cls = np.array([0, 1, 0, 1])
+
+    with pytest.raises(ValueError):
+        create_student_algorithm("ridge_regression").set_params(alpha=-1.0).fit(
+            x, y_reg
+        )
+    with pytest.raises(ValueError):
+        create_student_algorithm("logistic_regression").set_params(C=0.0).fit(x, y_cls)
+    with pytest.raises(ValueError):
+        create_student_algorithm("decision_tree_classifier").set_params(
+            min_samples_leaf=0
+        ).fit(x, y_cls)
+    with pytest.raises(ValueError):
+        create_student_algorithm("pca").set_params(n_components=0).fit(x)
+    with pytest.raises(ValueError):
+        create_student_algorithm("kmeans").set_params(n_clusters=0).fit(x)
