@@ -69,6 +69,11 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
 
     health_resp = client.get("/health")
     assert health_resp.status_code == 200
+    ui_resp = client.get("/")
+    assert ui_resp.status_code == 200
+    assert "BIBB Dual-Apprenticeship Dissolution Explorer" in ui_resp.text
+    assert "new_contracts_female_pct" in ui_resp.text
+    assert "/monitoring/drift" in ui_resp.text
     health = health_resp.json()
     assert health["status"] == "ok"
     assert health["model"] == "ridge_regression"
