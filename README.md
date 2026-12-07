@@ -127,7 +127,7 @@ All student-authored estimators live in `src/dsm_project/algorithms/student/` (z
 
 | # | Required Course Family | Student Class & Module | Registry Key | Case-Study Notebook(s) & Status |
 | --- | --- | --- | --- | --- |
-| 1 | **Linear regression** | `RidgeRegressor` (`student/ridge.py`) | `"ridge_regression"` | `notebooks/01-bibb-dissolution-rate-regression.ipynb` (Implemented, PR `#20` / `#28`) |
+| 1 | **Linear regression (`OLS when alpha=0.0`)** | `RidgeRegressor` (`student/ridge.py`) | `"ridge_regression"` | `notebooks/01-bibb-dissolution-rate-regression.ipynb` (Implemented, PR `#20` / `#28`) |
 | 2 | **Logistic regression** | `LogisticClassifier` (`student/logistic.py`) | `"logistic_regression"` | `notebooks/02-bibb-dissolution-risk-classification.ipynb` (Implemented, PR `#21` / `#31`) |
 | 3 | **Neural network** | `MLPClassifier` / `MLPRegressor` (`student/neural_networks.py`) | `"mlp_classifier"` / `"mlp_regressor"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
 | 4 | **K-nearest neighbors** | `KNNClassifier` / `KNNRegressor` (`student/neighbors.py`) | `"knn_classifier"` / `"knn_regressor"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
