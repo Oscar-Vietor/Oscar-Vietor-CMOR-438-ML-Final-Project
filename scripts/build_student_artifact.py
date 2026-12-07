@@ -3,7 +3,7 @@
 Trains a student-authored estimator from ``STUDENT_ALGORITHMS`` on the German
 BIBB DAZUBI 2025 modeling table (falling back to the CI fixture when local data
 is absent) using occupation-grouped splitting and train-only standardization,
-standardization, then writes ``manifest.json`` and ``weights.npz``.
+then writes ``manifest.json`` and ``weights.npz``.
 """
 
 from __future__ import annotations
@@ -44,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="L2 regularization strength when --model is ridge_regression.",
     )
     parser.add_argument(
+        "--params-json",
+        default=None,
+        help="Optional JSON object string of constructor hyperparameters for --model.",
+    )
+    parser.add_argument(
         "--data-path",
         default=None,
         help="Optional explicit CSV path overriding local/fixture auto-detection.",
@@ -65,7 +70,15 @@ def main(argv: list[str] | None = None) -> int:
         Process exit code (``0`` on success).
     """
     args = build_parser().parse_args(argv)
-    hyperparameters = {"alpha": args.alpha} if args.model == "ridge_regression" else {}
+    if args.params_json is not None:
+        parsed = json.loads(args.params_json)
+        if not isinstance(parsed, dict):
+            raise ValueError("--params-json must decode to a JSON object")
+        hyperparameters = parsed
+    elif args.model == "ridge_regression":
+        hyperparameters = {"alpha": args.alpha}
+    else:
+        hyperparameters = {}
     bundle, saved_dir = build_and_save_student_artifact(
         output_dir=Path(args.output_dir),
         model_name=args.model,

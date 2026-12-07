@@ -178,3 +178,21 @@ def test_check_drift_cli_exit_codes(tmp_path: Path) -> None:
     )
     assert alert_proc.returncode == 2
     assert json.loads(alert_proc.stdout)["status"] == "alert"
+
+
+def test_serve_api_and_cli_expose_audit_log_flag(tmp_path: Path) -> None:
+    import importlib.util
+
+    from dsm_project.cli import build_parser as build_cli_parser
+
+    spec = importlib.util.spec_from_file_location("serve_api", "scripts/serve_api.py")
+    assert spec is not None and spec.loader is not None
+    serve_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(serve_mod)
+
+    audit_path = str(tmp_path / "srv_audit.jsonl")
+    serve_args = serve_mod.build_parser().parse_args(["--audit-log", audit_path])
+    assert serve_args.audit_log == audit_path
+
+    cli_args = build_cli_parser().parse_args(["serve", "--audit-log", audit_path])
+    assert cli_args.audit_log == audit_path

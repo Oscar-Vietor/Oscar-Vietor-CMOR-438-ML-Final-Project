@@ -61,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--artifact", default="artifacts/example-classifier")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--audit-log", default=None)
     return parser
 
 
@@ -84,7 +85,7 @@ def main() -> None:
         output = save_bundle(result, dataset, config, Path(arguments.output))
         print(f"Saved model bundle: {output}")
         return
-    app = create_app(arguments.artifact)
+    app = create_app(arguments.artifact, audit_log_path=arguments.audit_log)
     uvicorn.run(app, host=arguments.host, port=arguments.port)
 
 
