@@ -116,11 +116,21 @@ def test_tree_depth_leaf_and_impurity_stopping_regularization() -> None:
     assert single_cls.get_n_leaves() == 1
     np.testing.assert_array_equal(single_cls.predict(features[:2]), ["only", "only"])
 
+    # max_depth=0 builds a root-only stump for both classifier and regressor.
+    stump_cls = DecisionTreeClassifier(max_depth=0).fit(features, targets)
+    assert stump_cls.get_depth() == 0
+    assert stump_cls.get_n_leaves() == 1
+    stump_reg = DecisionTreeRegressor(max_depth=0).fit(
+        features, np.arange(len(features), dtype=float)
+    )
+    assert stump_reg.max_depth_ == 0
+    assert stump_reg.n_leaves_ == 1
+
 
 def test_tree_rejects_invalid_hyperparameters_shapes_and_unfitted() -> None:
     with pytest.raises(ValueError, match="criterion"):
         DecisionTreeClassifier(criterion="log_loss")  # type: ignore[arg-type]
-    for bad_depth in (0, -2, True, 1.5):
+    for bad_depth in (-1, -2, True, 1.5):
         with pytest.raises(ValueError, match="max_depth"):
             DecisionTreeClassifier(max_depth=bad_depth)  # type: ignore[arg-type]
     for bad_split in (1, 0, True):
@@ -243,7 +253,7 @@ def test_decision_tree_regressor_analytic_validation_and_sklearn() -> None:
     with pytest.raises(RuntimeError, match="fit must be called"):
         DecisionTreeRegressor().predict([[1.0]])
     with pytest.raises(ValueError, match="max_depth"):
-        DecisionTreeRegressor(max_depth=0)
+        DecisionTreeRegressor(max_depth=-1)
     with pytest.raises(ValueError, match="finite"):
         DecisionTreeRegressor().fit([[1.0], [2.0]], [1.0, np.nan])
 

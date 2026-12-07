@@ -309,6 +309,13 @@ class RandomForestClassifier(_StudentClassifierMixin):
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Fit ``n_estimators`` bootstrap classification trees."""
+        _validate_forest_params(
+            self.n_estimators,
+            self.max_depth,
+            self.min_samples_split,
+            self.min_samples_leaf,
+            self.random_state,
+        )
         array = self._validate_features(features)
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
@@ -419,6 +426,13 @@ class RandomForestRegressor(_StudentRegressorMixin):
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Fit ``n_estimators`` bootstrap regression trees."""
+        _validate_forest_params(
+            self.n_estimators,
+            self.max_depth,
+            self.min_samples_split,
+            self.min_samples_leaf,
+            self.random_state,
+        )
         array = self._validate_features(features)
         y = np.asarray(targets, dtype=float)
         if y.ndim != 1 or y.shape[0] != array.shape[0]:
@@ -553,6 +567,15 @@ class GradientBoostingRegressor(_StudentRegressorMixin):
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Fit stagewise residual regression trees."""
+        _validate_boosting_params(
+            self.n_estimators,
+            self.learning_rate,
+            self.max_depth,
+            self.min_samples_split,
+            self.min_samples_leaf,
+            self.subsample,
+            self.random_state,
+        )
         array = self._validate_features(features)
         y = np.asarray(targets, dtype=float)
         if y.ndim != 1 or y.shape[0] != array.shape[0]:
@@ -714,6 +737,15 @@ class GradientBoostingClassifier(_StudentClassifierMixin):
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Fit binary stagewise log-loss boosting trees."""
+        _validate_boosting_params(
+            self.n_estimators,
+            self.learning_rate,
+            self.max_depth,
+            self.min_samples_split,
+            self.min_samples_leaf,
+            self.subsample,
+            self.random_state,
+        )
         array = self._validate_features(features)
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:

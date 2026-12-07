@@ -27,6 +27,23 @@ class _KNNBase(_StudentEstimatorBase):
         weights: Literal["uniform", "distance"] = "uniform",
         metric: Literal["euclidean", "manhattan"] = "euclidean",
     ) -> None:
+        self._validate_hyperparameters(
+            n_neighbors=n_neighbors,
+            weights=weights,
+            metric=metric,
+        )
+        self.n_neighbors = int(n_neighbors)
+        self.weights = weights
+        self.metric = metric
+
+    @staticmethod
+    def _validate_hyperparameters(
+        *,
+        n_neighbors: object,
+        weights: object,
+        metric: object,
+    ) -> None:
+        """Validate constructor and fit-time k-NN hyperparameters."""
         if (
             isinstance(n_neighbors, bool)
             or not isinstance(n_neighbors, (int, np.integer))
@@ -37,9 +54,6 @@ class _KNNBase(_StudentEstimatorBase):
             raise ValueError("weights must be 'uniform' or 'distance'")
         if metric not in ("euclidean", "manhattan"):
             raise ValueError("metric must be 'euclidean' or 'manhattan'")
-        self.n_neighbors = int(n_neighbors)
-        self.weights = weights
-        self.metric = metric
 
     def _compute_distances(self, query: NDArray[np.float64]) -> NDArray[np.float64]:
         """Compute pairwise distances from ``query`` rows to ``X_train_``."""
@@ -124,6 +138,11 @@ class KNNClassifier(_StudentClassifierMixin, _KNNBase):
         KNNClassifier
             Fitted estimator instance.
         """
+        self._validate_hyperparameters(
+            n_neighbors=self.n_neighbors,
+            weights=self.weights,
+            metric=self.metric,
+        )
         array = self._validate_features(features)
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
@@ -158,6 +177,11 @@ class KNNClassifier(_StudentClassifierMixin, _KNNBase):
         """
         if not hasattr(self, "X_train_"):
             raise RuntimeError("fit must be called before predict")
+        self._validate_hyperparameters(
+            n_neighbors=self.n_neighbors,
+            weights=self.weights,
+            metric=self.metric,
+        )
         array = self._validate_features(features)
         if array.shape[1] != self.n_features_in_:
             raise ValueError("features have the wrong shape for this fitted model")
@@ -208,6 +232,11 @@ class KNNRegressor(_StudentRegressorMixin, _KNNBase):
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Store validated training observations and continuous targets."""
+        self._validate_hyperparameters(
+            n_neighbors=self.n_neighbors,
+            weights=self.weights,
+            metric=self.metric,
+        )
         array = self._validate_features(features)
         y = np.asarray(targets, dtype=float)
         if y.ndim != 1 or y.shape[0] != array.shape[0]:
@@ -226,6 +255,11 @@ class KNNRegressor(_StudentRegressorMixin, _KNNBase):
         """Predict continuous targets as weighted averages of k-nearest neighbors."""
         if not hasattr(self, "X_train_"):
             raise RuntimeError("fit must be called before predict")
+        self._validate_hyperparameters(
+            n_neighbors=self.n_neighbors,
+            weights=self.weights,
+            metric=self.metric,
+        )
         array = self._validate_features(features)
         if array.shape[1] != self.n_features_in_:
             raise ValueError("features have the wrong shape for this fitted model")
