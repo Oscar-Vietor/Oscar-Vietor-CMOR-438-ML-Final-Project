@@ -196,3 +196,22 @@ def test_serve_api_and_cli_expose_audit_log_flag(tmp_path: Path) -> None:
 
     cli_args = build_cli_parser().parse_args(["serve", "--audit-log", audit_path])
     assert cli_args.audit_log == audit_path
+
+
+def test_simulate_incident_drill_reproduces_alert_and_recovery(tmp_path: Path) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "simulate_incident", "scripts/simulate_incident.py"
+    )
+    assert spec is not None and spec.loader is not None
+    sim_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sim_mod)
+
+    out_dir = tmp_path / "incident_drill"
+    assert sim_mod.main(["--output-dir", str(out_dir)]) == 0
+    records = PredictionAuditLogger(out_dir / "audit.jsonl").read_records()
+    assert len(records) == 4
+    assert records[1]["status"] == "ok"
+    assert records[2]["status"] == "alert"
+    assert records[3]["status"] == "ok"
