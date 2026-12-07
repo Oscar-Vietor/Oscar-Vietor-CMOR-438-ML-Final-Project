@@ -3,7 +3,7 @@
 This module provides :class:`LinearSVM`, a student-authored maximum-margin
 binary classifier trained via subgradient descent on the L2-regularized hinge
 objective (zero ``scikit-learn`` or external ML library imports), aligned with
-``../course-materials/src/rice_dsm/ml/neural.py`` and ``docs/PRODUCT_CONTRACT.md``.
+``docs/PRODUCT_CONTRACT.md``.
 """
 
 from __future__ import annotations

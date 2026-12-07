@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("verify", help="verify the complete reference path")
     train = commands.add_parser("train-example", help="write an example model bundle")
     train.add_argument("--model", default="logistic_regression")
-    train.add_argument("--output", default="artifacts/student-bibb-ridge")
+    train.add_argument("--output", default="artifacts/example-classifier")
     serve = commands.add_parser("serve", help="serve an approved model bundle")
     serve.add_argument("--artifact", default="artifacts/student-bibb-ridge")
     serve.add_argument("--host", default="127.0.0.1")

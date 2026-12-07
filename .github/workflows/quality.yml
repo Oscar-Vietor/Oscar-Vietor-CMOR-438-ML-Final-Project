@@ -39,10 +39,10 @@ jobs:
         run: uv run python scripts/setup_project.py
 
       - name: Check Python style
-        run: uv run ruff check src tests scripts
+        run: uv run ruff check src tests scripts notebooks
 
       - name: Check Python formatting
-        run: uv run ruff format --check src tests scripts
+        run: uv run ruff format --check src tests scripts notebooks
 
       - name: Build package
         run: uv build

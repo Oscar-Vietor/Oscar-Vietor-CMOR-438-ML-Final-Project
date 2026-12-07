@@ -2,11 +2,11 @@
 
 ## Reviewed dependency
 
-- **Template / local package:** `dsm-final-project` (`1.0.1` declared in `pyproject.toml`, module `dsm_project` under `src/dsm_project/`).
-- **Upstream course release:** Standalone repository derived from the CMOR 438 / INDE 577 project template; `../course-materials` is maintained locally as a read-only reference repository.
+- **Template / local package:** `dsm-final-project` (`1.0.2` declared in `pyproject.toml`, module `dsm_project` under `src/dsm_project/`).
+- **Upstream course release:** Standalone repository derived from the CMOR 438 / INDE 577 project template.
 - **Repository commit at documentation update:** `main` (following completion of Notebooks 01–06, student algorithm suite, and monitoring/drift endpoints).
-- **Lockfile revision (`uv.lock` SHA-256):** `FCB1F183ED1F6E5B01A2AD0FEFA85A73ADADE71DFD18E11A232C568F4E163B67`.
-- **Observed Python environment versions (`uv run --no-sync`):** `dsm-final-project 1.0.1`, `pandas 3.1.1`, `scikit-learn 1.9.1`, `numpy 2.5.4`, `fastapi 0.165.0`, `pytest 9.2.0`, `ruff 0.17.6` (Note: `uv.lock` may reflect Dependabot updates; `--no-sync` preserves the current tested environment).
+- **Lockfile revision (`uv.lock` SHA-256):** `AECEBB3673597F06E218189E237C2752E55324779E55EA8FC95B21C1F9006147`.
+- **Observed Python environment versions (`uv run --no-sync`):** `dsm-final-project 1.0.2`, `pandas 3.1.1`, `scikit-learn 1.9.1`, `numpy 2.5.4`, `fastapi 0.165.0`, `pytest 9.2.0`, `ruff 0.17.6` (Note: `uv.lock` may reflect Dependabot updates; `--no-sync` preserves the current tested environment).
 
 ## Shared components used
 
@@ -15,7 +15,7 @@ From the starter `dsm_project` template package:
 - **Baselines & exemplar estimator:** `dsm_project.algorithms.baselines` (`MeanRegressor`, `MajorityClassifier`), `dsm_project.algorithms.linear.BatchLinearRegressor`, `dsm_project.algorithms.registry` (`STUDENT_ALGORITHMS`, `registered_student_algorithms`, `create_student_algorithm`).
 - **Experiment & evaluation wrappers:** `dsm_project.experiments.supervised` (`ExperimentResult`, `available_models`, `fit_supervised_candidate`), `dsm_project.experiments.unsupervised` (`ClusteringResult`, `RepresentationResult`, `run_clustering_example`, `run_pca_example`), `dsm_project.evaluation.comparison.comparison_table`.
 - **Packaging, CLI, monitoring, and API boundary:** `dsm_project.artifacts` (`save_bundle`, `load_bundle`), `dsm_project.monitoring.logging.configure_logging`, `dsm_project.service.app.create_app`, `dsm_project.cli` (`main`, `verify`).
-- **Separate shared course package dependency:** None required at runtime; `dsm_project` is self-contained and aligns its structural protocols and mathematical contracts with `../course-materials/src/rice_dsm/ml/`.
+- **Separate shared course package dependency:** None required at runtime; `dsm_project` is self-contained and implements the course structural protocols and mathematical contracts directly.
 
 ## Local extensions
 

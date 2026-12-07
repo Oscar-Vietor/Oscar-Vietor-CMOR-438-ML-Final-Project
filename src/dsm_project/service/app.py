@@ -135,7 +135,7 @@ def create_app(
     provenance = dict(metadata.get("data_provenance", metadata.get("dataset", {})))
     is_offline_fixture = bool(provenance.get("is_offline_fixture", False))
 
-    app = FastAPI(title="DSM Final Project API", version="1.0.1")
+    app = FastAPI(title="DSM Final Project API", version="1.0.2")
     app.state.bundle = bundle
     app.state.is_student_bundle = is_student
     audit_logger = (
@@ -179,6 +179,13 @@ def create_app(
                     status_code=422,
                     detail="All feature values must be finite (no NaN or inf)",
                 )
+            if is_student and any(
+                val < 0.0 or val > 100.0 for row in request.rows for val in row
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail="All percentage feature values must be in [0.0, 100.0]",
+                )
             frame = pd.DataFrame(request.rows, columns=feature_names)
         else:
             records = (
@@ -203,6 +210,11 @@ def create_app(
                     raise HTTPException(
                         status_code=422,
                         detail="All feature values must be finite (no NaN or inf)",
+                    )
+                if is_student and any(val < 0.0 or val > 100.0 for val in rec.values()):
+                    raise HTTPException(
+                        status_code=422,
+                        detail="All percentage feature values must be in [0.0, 100.0]",
                     )
             frame = pd.DataFrame(
                 [[rec[col] for col in feature_names] for rec in records],

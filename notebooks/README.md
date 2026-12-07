@@ -1,44 +1,19 @@
 # Student project case studies
 
-This directory holds the applied scientific narrative of the project. Begin by reading
-[`ASSIGNMENT.md`](../ASSIGNMENT.md), then duplicate
-`00-guided-case-study-template.ipynb` for each coherent investigation.
+This directory contains the six primary case-study notebooks (`01`–`06`), alongside the starter template (`00-guided-case-study-template.ipynb`) and course-topic reference examples under `examples/`. All notebooks follow [`docs/NOTEBOOK_CASE_STUDY_STANDARD.md`](../docs/NOTEBOOK_CASE_STUDY_STANDARD.md).
 
-## What “one notebook” means
+## Case-study index
 
-A notebook is not automatically one algorithm and it is not automatically one
-course week. It is one complete, readable investigation that uses data
-analysis and machine learning to answer one real-world or scientific question.
-It may:
+| Notebook | Title | Paradigm | Dataset | Algorithms covered |
+| :--- | :--- | :--- | :--- | :--- |
+| [01-bibb-dissolution-rate-regression.ipynb](01-bibb-dissolution-rate-regression.ipynb) | German Dual-Apprenticeship Early Contract Dissolution Rate | Supervised Regression | BIBB DAZUBI 2025 (`data/local/bibb_dazubi_modeling_table.csv`) | `MeanRegressor`, `RidgeRegressor` |
+| [02-bibb-dissolution-risk-classification.ipynb](02-bibb-dissolution-risk-classification.ipynb) | High-Dissolution-Risk Apprenticeship Cohorts | Supervised Classification | BIBB DAZUBI 2025 (`data/local/bibb_dazubi_modeling_table.csv`) | `MajorityClassifier`, `LogisticClassifier`, `DecisionTreeClassifier` |
+| [03-us-union-apprenticeship-clustering.ipynb](03-us-union-apprenticeship-clustering.ipynb) | U.S. State Union Density, Wages & Apprenticeship Structure | Unsupervised (PCA + Clustering) | U.S. BLS `lu` + DOL ETA Registered Apprenticeship | `PCA`, `KMeans` |
+| [04-bibb-occupation-tier-clustering.ipynb](04-bibb-occupation-tier-clustering.ipynb) | Occupational Tiers in German Dual Vocational Training | Unsupervised (PCA + Clustering) | BIBB DAZUBI 2025 (`data/local/bibb_dazubi_modeling_table.csv`) | `PCA`, `KMeans` |
+| [05-bibb-nonlinear-and-ensemble-models.ipynb](05-bibb-nonlinear-and-ensemble-models.ipynb) | Nonlinear & Ensemble Generalization on BIBB Dissolution | Supervised Regression & Classification | BIBB DAZUBI 2025 (`data/local/bibb_dazubi_modeling_table.csv`) | `KNNRegressor`, `KNNClassifier`, `DecisionTreeRegressor`, `DecisionTreeClassifier`, `RandomForestRegressor`, `RandomForestClassifier`, `GradientBoostingRegressor`, `GradientBoostingClassifier`, `MLPRegressor`, `MLPClassifier`, `LinearSVM` |
+| [06-us-density-clustering-dbscan.ipynb](06-us-density-clustering-dbscan.ipynb) | Density-Based State Profiling & Outlier Detection | Unsupervised (Density Clustering) | U.S. BLS `lu` + DOL ETA Registered Apprenticeship | `DBSCAN`, `KMeans` |
 
-- teach and evaluate one algorithm in depth;
-- compare several algorithms that answer the same question; or
-- compose methods into a justified pipeline.
+## Reproducibility & cleared outputs
 
-For example, a regression notebook might compare a student linear model with a
-tree ensemble because the scientific question is whether nonlinear structure
-materially improves prediction. A representation notebook might use PCA before
-clustering because the question concerns stable low-dimensional structure.
-
-Split the work when methods answer unrelated questions. Combine it when the
-comparison itself is the story. Do not force every course algorithm onto data
-for which it is meaningless; explain the incompatibility in the project scope.
-
-## How to use the template
-
-1. Copy `00-guided-case-study-template.ipynb` to a numbered, descriptive name,
-   such as `02-linear-and-tree-regression.ipynb`.
-2. Replace every **STUDENT WORK** prompt. Do not leave the example question,
-   configuration, figure, metric, or interpretation unchanged.
-3. Implement reusable behavior in `src/dsm_project/` and tests in `tests/`.
-4. Import that behavior into the notebook through the public package API.
-5. Restart the kernel and run the complete notebook from top to bottom.
-6. Ask a teammate to review both the scientific argument and package code.
-
-The notebook must stand on its own: define notation, explain why code is being
-run, interpret every important result, and state limitations. A reader should
-not need the lecture or commit history to understand the investigation.
-
-Reference reports under `examples/` show completed course-topic stories. They
-are models of reasoning, not submissions. Follow the full
-[`notebook case-study standard`](../docs/NOTEBOOK_CASE_STUDY_STANDARD.md).
+- **Cleared outputs:** Committed `.ipynb` files intentionally store cleared cell outputs (`outputs: []`, `execution_count: null`) per `NOTEBOOK_CASE_STUDY_STANDARD.md`.
+- **Offline fixture fallback:** When `data/local/` datasets are absent (e.g., in a fresh clone or CI runner), notebooks automatically fall back to committed synthetic/sample fixtures under `data/fixtures/` so every notebook executes cleanly end-to-end.
