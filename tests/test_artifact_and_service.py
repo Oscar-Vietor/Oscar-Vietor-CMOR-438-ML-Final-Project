@@ -1,14 +1,26 @@
-"""Artifact round-trip and prediction API contract tests."""
+"""Artifact round-trip and FastAPI prediction service contract tests."""
+
+from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
-from dsm_project.artifacts import load_bundle, save_bundle
+from dsm_project.artifacts import (
+    build_and_save_student_artifact,
+    load_bundle,
+    predict_from_bundle,
+    save_bundle,
+)
 from dsm_project.config import load_config
 from dsm_project.data import load_project_dataset
+from dsm_project.data.bibb_modeling import PRE_OUTCOME_FEATURE_COLUMNS
 from dsm_project.experiments import fit_supervised_candidate
 from dsm_project.service import create_app
+
+FIXTURE_CSV = Path("data/fixtures/bibb_dazubi_sample.csv")
 
 
 def trained_bundle(tmp_path: Path):
@@ -46,3 +58,90 @@ def test_api_reports_identity_and_validates_feature_count(tmp_path: Path) -> Non
     assert response.status_code == 200
     assert len(response.json()["predictions"]) == 1
     assert client.post("/predict", json={"rows": [[1.0]]}).status_code == 422
+
+
+def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None:
+    bundle, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "student_bundle",
+        data_path=FIXTURE_CSV,
+    )
+    client = TestClient(create_app(saved_dir))
+
+    health_resp = client.get("/health")
+    assert health_resp.status_code == 200
+    health = health_resp.json()
+    assert health["status"] == "ok"
+    assert health["model"] == "ridge_regression"
+    assert health["schema_version"] == 1
+    assert health["n_features"] == 6
+    assert health["q75_threshold"] == pytest.approx(bundle.manifest["q75_threshold"])
+
+    model_resp = client.get("/model")
+    assert model_resp.status_code == 200
+    assert model_resp.json()["feature_names"] == list(PRE_OUTCOME_FEATURE_COLUMNS)
+
+    sample_rows = [
+        [20.0, 15.0, 3.0, 22.0, 45.0, 15.0],
+        [75.0, 8.0, 0.5, 5.0, 35.0, 59.5],
+    ]
+    direct = predict_from_bundle(bundle, sample_rows)
+
+    batch_resp = client.post("/predict", json={"rows": sample_rows})
+    assert batch_resp.status_code == 200
+    payload = batch_resp.json()
+    assert payload["model_name"] == "ridge_regression"
+    assert np.allclose(
+        payload["predicted_dissolution_rate_pct"],
+        direct["predicted_dissolution_rate_pct"],
+        rtol=0.0,
+        atol=1e-12,
+    )
+    assert payload["high_dissolution_risk"] == direct["high_dissolution_risk"]
+    assert payload["q75_threshold"] == pytest.approx(direct["q75_threshold"])
+
+    named_record = dict(zip(PRE_OUTCOME_FEATURE_COLUMNS, sample_rows[0], strict=True))
+    single_resp = client.post("/predict", json={"record": named_record})
+    assert single_resp.status_code == 200
+    assert single_resp.json()["predicted_dissolution_rate_pct"][0] == pytest.approx(
+        direct["predicted_dissolution_rate_pct"][0],
+        abs=1e-12,
+    )
+
+
+def test_student_service_rejects_malformed_and_missing_artifacts(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(FileNotFoundError, match="Incomplete model bundle"):
+        create_app(tmp_path / "does_not_exist")
+
+    _, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "student_bundle",
+        data_path=FIXTURE_CSV,
+    )
+    client = TestClient(create_app(saved_dir))
+
+    assert client.post("/predict", json={"rows": []}).status_code == 422
+    assert client.post("/predict", json={"rows": [[1.0, 2.0]]}).status_code == 422
+    assert client.post("/predict", json={"unknown_key": 1}).status_code == 422
+    assert (
+        client.post(
+            "/predict",
+            json={"record": {"new_contracts_female_pct": 20.0}},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/predict",
+            content='{"rows": [[20.0, 15.0, NaN, 22.0, 45.0, 15.0]]}',
+            headers={"Content-Type": "application/json"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/predict",
+            json={"rows": [[20.0, 15.0, "bad", 22.0, 45.0, 15.0]]},
+        ).status_code
+        == 422
+    )
