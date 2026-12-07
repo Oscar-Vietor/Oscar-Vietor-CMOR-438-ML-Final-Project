@@ -45,4 +45,4 @@
 - [x] Model-selection evidence retains losing candidates and baselines.
 - [x] Final-test evidence is produced only after selection is frozen.
 - [x] Limitations, responsible use, rollback, and incident response are written.
-- [ ] The final release identifies source, data, configuration, and model versions.
+- [x] The final release identifies source, data, configuration, and model versions.
