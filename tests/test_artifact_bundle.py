@@ -172,3 +172,56 @@ def test_build_student_artifact_cli_executes_cleanly(tmp_path: Path) -> None:
     assert payload["data_provenance"]["group_overlap"] == 0
     assert (out_dir / "manifest.json").is_file()
     assert (out_dir / "weights.npz").is_file()
+
+
+@pytest.mark.parametrize(
+    ("model_name", "params", "is_cls"),
+    [
+        (
+            "random_forest_regressor",
+            {"n_estimators": 5, "max_depth": 3, "random_state": 7},
+            False,
+        ),
+        (
+            "gradient_boosting_regressor",
+            {"n_estimators": 5, "max_depth": 2, "random_state": 7},
+            False,
+        ),
+        (
+            "random_forest_classifier",
+            {"n_estimators": 5, "max_depth": 3, "random_state": 7},
+            True,
+        ),
+        (
+            "gradient_boosting_classifier",
+            {"n_estimators": 5, "max_depth": 2, "random_state": 7},
+            True,
+        ),
+    ],
+)
+def test_ensemble_bundle_round_trip_preserves_predictions(
+    tmp_path: Path,
+    model_name: str,
+    params: dict[str, int],
+    is_cls: bool,
+) -> None:
+    bundle, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / model_name,
+        model_name=model_name,
+        hyperparameters=params,
+        data_path=FIXTURE_CSV,
+    )
+    reloaded = load_artifact_bundle(saved_dir)
+    assert reloaded.manifest["task_name"] == (
+        "classification" if is_cls else "regression"
+    )
+    sample = pd.read_csv(FIXTURE_CSV)[list(PRE_OUTCOME_FEATURE_COLUMNS)].head(5)
+    out_orig = predict_from_bundle(bundle, sample)
+    out_reloaded = predict_from_bundle(reloaded, sample)
+    assert out_orig["high_dissolution_risk"] == out_reloaded["high_dissolution_risk"]
+    assert np.allclose(
+        out_orig["predicted_dissolution_rate_pct"],
+        out_reloaded["predicted_dissolution_rate_pct"],
+        rtol=0.0,
+        atol=1e-12,
+    )

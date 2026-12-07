@@ -40,6 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=8000,
         help="Bind TCP port.",
     )
+    parser.add_argument(
+        "--audit-log",
+        default=None,
+        help="Optional JSONL file path for prediction and drift audit records.",
+    )
     return parser
 
 
@@ -58,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     configure_logging()
-    app = create_app(args.artifact)
+    app = create_app(args.artifact, audit_log_path=args.audit_log)
     uvicorn.run(app, host=args.host, port=args.port)
     return 0
 

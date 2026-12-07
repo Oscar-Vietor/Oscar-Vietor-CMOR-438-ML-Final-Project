@@ -103,7 +103,27 @@ def _extract_estimator_state(
         if attr_name == "tree_":
             json_state[attr_name] = _serialize_tree_node(value)
         elif attr_name == "estimators_":
-            json_state[attr_name] = [_extract_estimator_state(sub)[0] for sub in value]
+            sub_states: list[dict[str, Any]] = []
+            for idx, sub in enumerate(value):
+                sub_state, sub_arrays = _extract_estimator_state(sub)
+                prefix = f"est_{idx}_"
+                prefixed_state: dict[str, Any] = {"__sub_class__": type(sub).__name__}
+                for s_key, s_val in sub_state.items():
+                    if isinstance(s_val, Mapping) and "__npz__" in s_val:
+                        new_key = prefix + s_val["__npz__"]
+                        arrays[new_key] = sub_arrays[s_val["__npz__"]]
+                        prefixed_state[s_key] = {"__npz__": new_key}
+                    elif isinstance(s_val, Mapping) and "__npz_list__" in s_val:
+                        new_keys = []
+                        for k in s_val["__npz_list__"]:
+                            nk = prefix + k
+                            arrays[nk] = sub_arrays[k]
+                            new_keys.append(nk)
+                        prefixed_state[s_key] = {"__npz_list__": new_keys}
+                    else:
+                        prefixed_state[s_key] = s_val
+                sub_states.append(prefixed_state)
+            json_state[attr_name] = sub_states
         elif isinstance(value, np.ndarray):
             key = f"attr_{attr_name}"
             arrays[key] = value
@@ -154,9 +174,41 @@ def _restore_estimator_state(
         elif attr_name == "estimators_":
             sub_estimators = []
             for sub_state in value:
-                sub_est = _restore_estimator_state(
-                    "decision_tree_regressor", {}, sub_state, arrays
+                sub_class = (
+                    sub_state.get("__sub_class__")
+                    if isinstance(sub_state, Mapping)
+                    else None
                 )
+                filtered_state = {
+                    k: v for k, v in sub_state.items() if k != "__sub_class__"
+                }
+                if sub_class == "_RFClassificationTree":
+                    from dsm_project.algorithms.student.ensembles import (
+                        _RFClassificationTree,
+                    )
+
+                    sub_est = _RFClassificationTree(
+                        max_depth=None,
+                        min_samples_split=2,
+                        min_samples_leaf=1,
+                        n_subfeatures=1,
+                        rng=np.random.default_rng(0),
+                    )
+                    for s_attr, s_val in filtered_state.items():
+                        if s_attr == "tree_":
+                            setattr(sub_est, s_attr, _deserialize_tree_node(s_val))
+                        elif isinstance(s_val, Mapping) and "__npz__" in s_val:
+                            setattr(
+                                sub_est,
+                                s_attr,
+                                np.array(arrays[s_val["__npz__"]], copy=True),
+                            )
+                        else:
+                            setattr(sub_est, s_attr, s_val)
+                else:
+                    sub_est = _restore_estimator_state(
+                        "decision_tree_regressor", {}, filtered_state, arrays
+                    )
                 sub_estimators.append(sub_est)
             setattr(estimator, attr_name, sub_estimators)
         else:
@@ -539,10 +591,27 @@ def build_and_save_student_artifact(
         else ({"alpha": 56.23} if model_name == "ridge_regression" else {})
     )
     estimator = create_student_algorithm(model_name, **params)
-    estimator.fit(x_train_scaled, y_train)
-
-    y_pred = np.asarray(estimator.predict(x_test_scaled), dtype=np.float64)
-    holdout_metrics = _regression_metrics(y_test, y_pred)
+    is_classifier = getattr(estimator, "_estimator_type", None) == "classifier"
+    if is_classifier:
+        y_train_fit = (y_train >= q75_threshold).astype(int)
+        y_test_eval = (y_test >= q75_threshold).astype(int)
+        estimator.fit(x_train_scaled, y_train_fit)
+        y_pred_cls = np.asarray(estimator.predict(x_test_scaled), dtype=int)
+        acc = float(np.mean(y_pred_cls == y_test_eval))
+        pos_mask = y_test_eval == 1
+        neg_mask = y_test_eval == 0
+        tpr = float(np.mean(y_pred_cls[pos_mask] == 1)) if np.any(pos_mask) else 0.0
+        tnr = float(np.mean(y_pred_cls[neg_mask] == 0)) if np.any(neg_mask) else 0.0
+        holdout_metrics = {
+            "accuracy": acc,
+            "balanced_accuracy": 0.5 * (tpr + tnr),
+        }
+        task_name = "classification"
+    else:
+        estimator.fit(x_train_scaled, y_train)
+        y_pred = np.asarray(estimator.predict(x_test_scaled), dtype=np.float64)
+        holdout_metrics = _regression_metrics(y_test, y_pred)
+        task_name = "regression"
 
     train_occs = int(train_df["occupation_name"].nunique())
     test_occs = int(test_df["occupation_name"].nunique())
@@ -566,7 +635,7 @@ def build_and_save_student_artifact(
     saved_dir = save_student_artifact_bundle(
         estimator=estimator,
         model_name=model_name,
-        task_name="regression",
+        task_name=task_name,
         feature_names=feature_names,
         scaler_mean=scaler_mean,
         scaler_scale=scaler_scale,
