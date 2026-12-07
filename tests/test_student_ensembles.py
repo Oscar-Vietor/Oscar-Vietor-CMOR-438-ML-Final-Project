@@ -186,3 +186,43 @@ def test_ensembles_agree_with_sklearn_on_synthetic_benchmarks() -> None:
     sk_gb_pred = sk_gb_rgr.predict(xr_te)
     assert np.median(np.abs(gb_pred - sk_gb_pred)) < 1e-4
     assert abs(gb_rgr.score(xr_te, yr_te) - sk_gb_rgr.score(xr_te, yr_te)) <= 0.05
+
+
+def test_random_forest_oob_and_gradient_boosting_staged_outputs() -> None:
+    x_cls, y_cls = make_classification(
+        n_samples=120, n_features=6, n_informative=4, random_state=438
+    )
+    rf_cls = RandomForestClassifier(
+        n_estimators=25, max_depth=5, oob_score=True, random_state=438
+    ).fit(x_cls, y_cls)
+    assert rf_cls.oob_decision_function_.shape == (120, 2)
+    assert 0.6 <= rf_cls.oob_score_ <= 1.0
+
+    gb_cls = GradientBoostingClassifier(
+        n_estimators=10, learning_rate=0.15, max_depth=2, random_state=438
+    ).fit(x_cls, y_cls)
+    staged_probs = gb_cls.staged_predict_proba(x_cls)
+    staged_labels = gb_cls.staged_predict(x_cls)
+    assert len(staged_probs) == 10
+    assert len(staged_labels) == 10
+    np.testing.assert_allclose(staged_probs[-1], gb_cls.predict_proba(x_cls))
+    np.testing.assert_array_equal(staged_labels[-1], gb_cls.predict(x_cls))
+
+    x_reg, y_reg = make_regression(
+        n_samples=120, n_features=5, noise=3.0, random_state=438
+    )
+    rf_reg = RandomForestRegressor(
+        n_estimators=25, max_depth=5, oob_score=True, random_state=438
+    ).fit(x_reg, y_reg)
+    assert rf_reg.oob_prediction_.shape == (120,)
+    assert rf_reg.oob_score_ > 0.3
+
+    gb_reg = GradientBoostingRegressor(
+        n_estimators=10, learning_rate=0.15, max_depth=2, random_state=438
+    ).fit(x_reg, y_reg)
+    staged_preds = gb_reg.staged_predict(x_reg)
+    assert len(staged_preds) == 10
+    np.testing.assert_allclose(staged_preds[-1], gb_reg.predict(x_reg))
+    assert float(np.mean((y_reg - staged_preds[-1]) ** 2)) < float(
+        np.mean((y_reg - staged_preds[0]) ** 2)
+    )
