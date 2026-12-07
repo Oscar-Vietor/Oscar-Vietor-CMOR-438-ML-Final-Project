@@ -74,6 +74,9 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
     assert "BIBB Dual-Apprenticeship Dissolution Explorer" in ui_resp.text
     assert "new_contracts_female_pct" in ui_resp.text
     assert "/monitoring/drift" in ui_resp.text
+    assert "summary-card" in ui_resp.text
+    assert "gauge-marker" in ui_resp.text
+    assert "View Raw JSON Response" in ui_resp.text
     health = health_resp.json()
     assert health["status"] == "ok"
     assert health["model"] == "ridge_regression"
