@@ -6,7 +6,7 @@
 - **Source revision:** `main` (incorporating Notebooks 01–06, `STUDENT_ALGORITHMS`, and `dsm_project.monitoring`).
 - **Training-data identity:** Non-leaking modeling table `data/local/bibb_dazubi_modeling_table.csv` built via `dsm_project.data.bibb_modeling.write_bibb_modeling_table` from finalized `data/finalized/de_bibb_dazubi/bibb_dazubi_indicators_states_2025_clean.csv` (`3,789` raw state-occupation rows -> `1,923` filtered rows across `227` occupations and `16` Bundesländer; train `1,433` rows / `170` occupations, holdout `490` rows / `57` unseen occupations, `0` group overlap).
 - **Configuration identity:** [configs/student.toml.example](../configs/student.toml.example) (copied/adapted locally to git-ignored `configs/student.toml`).
-- **Course package version:** `dsm-final-project 0.1.0` (`uv.lock` SHA-256 `06F87F850838BE99443916EC5933F08C41D1D7BF5748DCF64032A305D6C81570`; self-contained local package).
+- **Course package version:** `dsm-final-project 1.0.1` (`uv.lock` SHA-256 `FCB1F183ED1F6E5B01A2AD0FEFA85A73ADADE71DFD18E11A232C568F4E163B67`; self-contained local package).
 
 ## Intended use
 
@@ -28,6 +28,13 @@
 - **Selection metric, uncertainty, & final-test status:** Regression selected via grouped-CV `root_mean_squared_error` (plus MAE / R²); classification via grouped-CV `ROC-AUC` / `balanced_accuracy` (plus PR-AUC / Brier) with occupation-cluster bootstrap confidence intervals; unsupervised clustering via silhouette score, multi-seed / subsample `ARI` (`>= 0.80` stability target), and density-percolation checks.
   - **Final-test / execution status:** Verified across all six completed case-study notebooks (`01`–`06`) under both local finalized data and offline `data/fixtures/`.
 
+## Champion Selection Rationale
+
+Although nonlinear tree ensembles (`GradientBoostingRegressor` / `RandomForestRegressor` in Notebook 05) achieve roughly `~0.7 pp` lower holdout RMSE on the full BIBB DAZUBI `2025` table, **`ridge_regression` (`RidgeRegressor`)** is promoted as the deployed champion (`artifacts/student-bibb-ridge/`) for three operational and scientific reasons:
+1. **Direct policy interpretability:** Standardized linear coefficients and effective degrees of freedom (`5.187`) expose transparent directional slopes across the six pre-outcome entrant shares without post-hoc black-box approximations.
+2. **Portable zero-pickle serialization:** `StudentArtifactBundle` serializes `RidgeRegressor` purely as `manifest.json` + `weights.npz` (zero `pickle`/`joblib` code-execution risk in `Dockerfile` and API serving).
+3. **Stable small-sample generalization:** L2 shrinkage prevents overfitting on suppressed/rounded aggregate cells and generalizes reliably across unseen occupations, making the `~0.7 pp` RMSE trade-off worthwhile for a policy-diagnostic service.
+
 ## Evaluation
 
 - **Notebook 01 — BIBB DAZUBI 2025 Regression (`notebooks/01-bibb-dissolution-rate-regression.ipynb`, holdout `n = 490`, `57` unseen occupations):**
@@ -42,7 +49,7 @@
   - Student `PCA` captures `72.72%` of variance in `PC1+PC2` (`47.36%` + `25.36%`) and `85.39%` in `PC1–PC3` (`2`-component reconstruction MSE `0.2728`), matching `sklearn.decomposition.PCA` to `3.331e-16` EVR max diff and `1.199e-14` projection max diff.
   - Student `KMeans` achieves `20`-seed `ARI = 0.9579` (`silhouette = 0.3192`, `sk_ARI = 1.0000`) at `K = 3` and `20`-seed `ARI = 0.9425 ± 0.0917` (`inertia = 554.745`, `silhouette = 0.2828`, `min_size = 34`, `sk_ARI = 0.9443`) at `K = 4` (testing Protsch & Solga 2016), separating held-out realized dissolution rates from `34.16%` mean (`34.00%` median) in Tier 0 (lowest schooling, `n = 50`) down to `14.78%` mean (`13.94%` median) in Tier 3 (*Abitur*, `n = 34`), with intermediate female service/office (`27.23%`, `n = 50`) and male craft/industrial (`23.59%`, `n = 93`) tiers; well-sampled sensitivity (`n_state_cells >= 5`, `n = 149`) yields `ARI = 0.5935`.
 - **Notebook 05 — BIBB DAZUBI 2025 Nonlinear, Ensemble & Neural Comparison (`notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb`):**
-  - Evaluates `DecisionTreeRegressor`, `KNNRegressor`/`KNNClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, and `MLPRegressor`/`MLPClassifier` on the same grouped `occupation_name` split with 300-replicate occupation-cluster bootstrap CIs, `k`-sweep and training-loss convergence curves, chamber-sector (`ausbildungsbereich`) error slices, and `scikit-learn` differential checks.
+  - Evaluates `DecisionTreeRegressor`, `KNNRegressor`/`KNNClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, and `MLPRegressor`/`MLPClassifier` on the same grouped `occupation_name` split with 500-replicate occupation-cluster bootstrap CIs, `oob_score_` and `staged_predict` diagnostics, `k`-sweep and training-loss convergence curves, chamber-sector (`ausbildungsbereich`) error slices, and `scikit-learn` differential checks.
 - **Notebook 06 — U.S. State Density Clustering (`notebooks/06-us-density-clustering-dbscan.ipynb`, `n = 51`, `FY 2014–2021`):**
   - Student `DBSCAN` matches `sklearn.cluster.DBSCAN` (`ARI = 1.0`) across all 15 `(eps, min_samples)` grid points; at `eps = 1.5, min_samples = 4` it recovers `3` dense core clusters (`21` core, `11` border, `silhouette = 0.2855` on non-noise states, `ARI = 0.8582` vs. `KMeans(K=3)`), flags `19` sparse jurisdictions as noise (`-1`), and reports 90% subsample perturbation `ARI` stability.
 
