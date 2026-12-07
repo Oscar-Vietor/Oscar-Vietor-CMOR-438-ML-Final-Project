@@ -40,6 +40,14 @@ cp configs/student.toml.example configs/student.toml
 
 For building the portable student artifact bundle (`scripts/build_student_artifact.py`), serving the FastAPI prediction & drift API (`scripts/serve_api.py`), and running batch drift checks (`scripts/check_drift.py`), see the operational runbook in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
+To build and run the containerized prediction & drift service locally via Docker Compose:
+
+```bash
+docker compose up --build
+```
+
+Then open `http://localhost:8000/` for the interactive explorer or verify health via `curl -s http://localhost:8000/health`. Note that the `Dockerfile` builds `artifacts/student-bibb-ridge` from the committed synthetic fixture `data/fixtures/bibb_dazubi_sample.csv` (because `data/local/` is git-ignored), and `GET /health` surfaces `"is_offline_fixture": true` accordingly.
+
 ---
 
 ## 3. Running Tests & Quality Checks
@@ -113,7 +121,7 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01-bibb-dis
 
 ---
 
-## 6. Complete 10-Algorithm-to-Notebook Mapping
+## 6. Complete 11-Algorithm-to-Notebook Mapping
 
 All student-authored estimators live in `src/dsm_project/algorithms/student/` (zero `scikit-learn` imports in student implementations) and are registered in `STUDENT_ALGORITHMS` (`src/dsm_project/algorithms/registry.py`).
 
@@ -129,7 +137,7 @@ All student-authored estimators live in `src/dsm_project/algorithms/student/` (z
 | 8 | **PCA** | `PCA` (`student/decomposition.py`) | `"pca"` | `notebooks/03-us-union-apprenticeship-clustering.ipynb` & `notebooks/04-bibb-occupation-tier-clustering.ipynb` (Implemented) |
 | 9 | **K-means clustering** | `KMeans` (`student/clustering.py`) | `"kmeans"` | `notebooks/03-us-union-apprenticeship-clustering.ipynb` & `notebooks/04-bibb-occupation-tier-clustering.ipynb` (Implemented) |
 | 10 | **DBSCAN** | `DBSCAN` (`student/clustering.py`) | `"dbscan"` | `notebooks/06-us-density-clustering-dbscan.ipynb` (Implemented) |
-| 11 | **Linear SVM** | `LinearSVM` (`student/svm.py`) | `"linear_svm"` | Registered in `STUDENT_ALGORITHMS` with `sklearn.svm.LinearSVC` differential tests (PR `#57`) |
+| 11 | **Linear SVM** | `LinearSVM` (`student/svm.py`) | `"linear_svm"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented & compared against `sklearn.svm.LinearSVC`) |
 
 ---
 

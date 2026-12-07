@@ -34,6 +34,14 @@ uv run python scripts/serve_api.py --artifact artifacts/student-bibb-ridge --hos
 uv run dsm-project serve --artifact artifacts/student-bibb-ridge --host 127.0.0.1 --port 8000
 ```
 
+Or run the hardened non-root container via Docker Compose:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:8000/` in a browser for the interactive explorer, and verify service readiness via `curl -s http://localhost:8000/health`. Note that the `Dockerfile` builds `artifacts/student-bibb-ridge` from `data/fixtures/bibb_dazubi_sample.csv` (because `data/local/` is git-ignored), so the containerized service reports `"is_offline_fixture": true` on `GET /health` and displays the `SYNTHETIC FIXTURE` header badge.
+
 ### C. Query `/health`, `/model`, `/predict`, and `/monitoring/drift`
 
 ```bash
