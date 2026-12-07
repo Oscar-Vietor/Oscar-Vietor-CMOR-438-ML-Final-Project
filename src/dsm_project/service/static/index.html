@@ -5,20 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BIBB Dual-Apprenticeship Dissolution Explorer</title>
     <style>
-      :root { color-scheme: light; font-family: system-ui, sans-serif; }
-      body { margin: 0; background: #f4f7fa; color: #18212b; }
-      main { max-width: 820px; margin: 2.5rem auto; padding: 2rem; background: white; border-radius: 12px; box-shadow: 0 8px 30px #00205b1a; }
-      h1 { color: #00205b; margin-top: 0; }
+      :root {
+        color-scheme: light;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --navy: #00205b;
+        --bg: #f4f7fa;
+        --surface: #ffffff;
+        --muted: #475569;
+        --border: #cbd5e1;
+        --ok-bg: #dcfce7;
+        --ok-fg: #065f46;
+        --warn-bg: #fef3c7;
+        --warn-fg: #92400e;
+        --alert-bg: #fee2e2;
+        --alert-fg: #991b1b;
+      }
+      body { margin: 0; background: var(--bg); color: #18212b; line-height: 1.45; }
+      main { max-width: 880px; margin: 2.5rem auto; padding: 2rem; background: var(--surface); border-radius: 12px; box-shadow: 0 8px 30px #00205b1a; }
+      h1 { color: var(--navy); margin-top: 0; margin-bottom: .4rem; }
       .meta { background: #eef2f5; padding: .75rem 1rem; border-radius: 6px; font-size: .9rem; margin-bottom: 1.25rem; }
       .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
       label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .25rem; }
-      input[type="number"], textarea { box-sizing: border-box; width: 100%; padding: .45rem; font-family: monospace; border: 1px solid #cbd5e1; border-radius: 6px; }
+      input[type="number"], textarea { box-sizing: border-box; width: 100%; padding: .45rem; font-family: monospace; border: 1px solid var(--border); border-radius: 6px; }
       textarea { min-height: 4.5rem; }
       .actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
-      button { padding: .65rem 1rem; background: #00205b; color: white; border: 0; border-radius: 6px; cursor: pointer; font-weight: 600; }
+      button { padding: .65rem 1rem; background: var(--navy); color: white; border: 0; border-radius: 6px; cursor: pointer; font-weight: 600; }
       button.secondary { background: #334155; }
-      pre { overflow-x: auto; background: #eef2f5; padding: 1rem; border-radius: 6px; }
-      .note { font-size: .82rem; color: #475569; margin-top: 1rem; }
+      .summary-card { margin-top: 1.5rem; padding: 1.25rem 1.4rem; border: 1px solid #dbe4ee; border-radius: 10px; background: #f8fafc; display: none; }
+      .summary-card.visible { display: block; }
+      .card-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+      .big-metric { font-size: 2.4rem; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+      .metric-label { font-size: .85rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+      .badge { display: inline-block; padding: .35rem .75rem; border-radius: 999px; font-size: .82rem; font-weight: 700; letter-spacing: .03em; }
+      .badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
+      .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+      .badge-alert { background: var(--alert-bg); color: var(--alert-fg); }
+      .gauge-wrap { margin: 1.1rem 0 .4rem; }
+      .gauge-track { position: relative; height: 14px; background: #e2e8f0; border-radius: 999px; overflow: visible; }
+      .gauge-fill { height: 100%; border-radius: 999px; transition: width .2s ease; }
+      .gauge-marker { position: absolute; top: -5px; width: 3px; height: 24px; background: #0f172a; border-radius: 2px; }
+      .gauge-labels { display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); margin-top: .35rem; }
+      .delta-text { font-size: .92rem; font-weight: 600; margin-top: .45rem; }
+      .info-banner { margin-top: .75rem; padding: .6rem .85rem; border-radius: 6px; background: #e0f2fe; color: #075985; font-size: .85rem; }
+      table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: .86rem; background: white; border-radius: 6px; overflow: hidden; }
+      th, td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid #e2e8f0; }
+      th { background: #eef2f5; font-weight: 700; color: #1e293b; }
+      .provenance-footer { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid #dbe4ee; display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; font-size: .8rem; color: var(--muted); }
+      details.raw-json { margin-top: 1rem; }
+      details.raw-json summary { cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--navy); user-select: none; }
+      pre { overflow-x: auto; background: #eef2f5; padding: 1rem; border-radius: 6px; margin-top: .5rem; }
+      .note { font-size: .82rem; color: var(--muted); margin-top: 1rem; }
     </style>
   </head>
   <body>
@@ -43,12 +79,20 @@
         <button id="predict">Predict Dissolution Risk (POST /predict)</button>
         <button id="drift" class="secondary">Check Feature Drift (POST /monitoring/drift)</button>
       </div>
-      <pre id="result">No request sent.</pre>
+
+      <section id="summary-card" class="summary-card" aria-live="polite"></section>
+
+      <details class="raw-json">
+        <summary>View Raw JSON Response</summary>
+        <pre id="result">No request sent.</pre>
+      </details>
+
       <p class="note">Responsible-use boundary: aggregate cohort diagnostics only; never use to score or disadvantage individual apprentices or applicants.</p>
     </main>
     <script>
       const inputs = [0, 1, 2, 3, 4, 5].map((i) => document.querySelector(`#f${i}`));
       const rowsBox = document.querySelector("#rows");
+      const summaryCard = document.querySelector("#summary-card");
       const syncFromInputs = () => {
         rowsBox.value = JSON.stringify([inputs.map((el) => Number(el.value))]);
       };
@@ -65,6 +109,160 @@
         }
       })();
 
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function renderPredictionSummary(data) {
+        summaryCard.replaceChildren();
+        summaryCard.classList.add("visible");
+
+        const rates = data.predicted_dissolution_rate_pct || [];
+        const flags = data.high_dissolution_risk || [];
+        const q75 = typeof data.q75_threshold === "number" ? data.q75_threshold : 36.91;
+        const rate = rates.length ? Number(rates[0]) : 0;
+        const isHigh = flags.length ? flags[0] === 1 : rate >= q75;
+
+        const header = el("div", "card-header");
+        const left = el("div");
+        left.append(
+          el("div", "metric-label", rates.length > 1 ? "Row 1 Predicted Early Dissolution Rate (LQ)" : "Predicted Early Dissolution Rate (LQ)"),
+          el("div", "big-metric", `${rate.toFixed(2)}%`)
+        );
+        const badge = el(
+          "span",
+          `badge ${isHigh ? "badge-alert" : "badge-ok"}`,
+          isHigh ? "ELEVATED RISK" : "NORMAL / BELOW THRESHOLD"
+        );
+        header.append(left, badge);
+        summaryCard.append(header);
+
+        const scaleMax = Math.max(60, q75 + 12, rate + 5);
+        const fillPct = Math.max(0, Math.min(100, (rate / scaleMax) * 100));
+        const markerPct = Math.max(0, Math.min(100, (q75 / scaleMax) * 100));
+
+        const gaugeWrap = el("div", "gauge-wrap");
+        const track = el("div", "gauge-track");
+        const fill = el("div", "gauge-fill");
+        fill.style.width = `${fillPct.toFixed(1)}%`;
+        fill.style.background = isHigh ? "#dc2626" : "#059669";
+        const marker = el("div", "gauge-marker");
+        marker.style.left = `${markerPct.toFixed(1)}%`;
+        marker.title = `q75 threshold: ${q75.toFixed(2)}%`;
+        track.append(fill, marker);
+
+        const labels = el("div", "gauge-labels");
+        labels.append(
+          el("span", "", "0%"),
+          el("span", "", `q75 Threshold: ${q75.toFixed(2)}%`),
+          el("span", "", `${scaleMax.toFixed(0)}%+`)
+        );
+        gaugeWrap.append(track, labels);
+        summaryCard.append(gaugeWrap);
+
+        const delta = rate - q75;
+        const deltaStr = delta >= 0
+          ? `+${delta.toFixed(2)} percentage points above threshold`
+          : `${delta.toFixed(2)} percentage points below threshold`;
+        summaryCard.append(el("div", "delta-text", deltaStr));
+
+        if (rates.length > 1) {
+          const table = el("table");
+          const thead = el("thead");
+          const hRow = el("tr");
+          ["Row #", "Predicted Rate (%)", "Risk Status", "Delta vs. q75"].forEach((h) =>
+            hRow.append(el("th", "", h))
+          );
+          thead.append(hRow);
+          table.append(thead);
+
+          const tbody = el("tbody");
+          rates.forEach((r, idx) => {
+            const tr = el("tr");
+            const rVal = Number(r);
+            const rHigh = flags[idx] === 1;
+            const dVal = rVal - q75;
+            tr.append(
+              el("td", "", String(idx + 1)),
+              el("td", "", `${rVal.toFixed(2)}%`),
+              el("td", "", rHigh ? "ELEVATED RISK" : "NORMAL"),
+              el("td", "", `${dVal >= 0 ? "+" : ""}${dVal.toFixed(2)} pp`)
+            );
+            tbody.append(tr);
+          });
+          table.append(tbody);
+          summaryCard.append(table);
+        }
+
+        const prov = data.data_provenance || {};
+        const footer = el("div", "provenance-footer");
+        const sourceTag = prov.is_offline_fixture ? "offline_fixture" : (prov.source_path || "bundle");
+        footer.append(
+          el("span", "", `Model: ${data.model_name}`),
+          el("span", "", `Train: ${prov.train_rows ?? "?"} rows / ${prov.train_occupations ?? "?"} occupations`),
+          el("span", "", `Source: ${sourceTag}`),
+          el("span", "", `Request ID: ${data.request_id}`)
+        );
+        summaryCard.append(footer);
+      }
+
+      function renderDriftSummary(data) {
+        summaryCard.replaceChildren();
+        summaryCard.classList.add("visible");
+
+        const status = String(data.status || "unknown").toLowerCase();
+        const badgeCls = status === "alert" ? "badge-alert" : (status === "warning" ? "badge-warn" : "badge-ok");
+
+        const header = el("div", "card-header");
+        const left = el("div");
+        left.append(
+          el("div", "metric-label", "Batch Feature Drift Check"),
+          el("div", "big-metric", `n = ${data.n_rows}`)
+        );
+        header.append(left, el("span", `badge ${badgeCls}`, status.toUpperCase()));
+        summaryCard.append(header);
+
+        if (data.n_rows === 1) {
+          summaryCard.append(
+            el(
+              "div",
+              "info-banner",
+              "Single-row batch (n_rows = 1): all mass falls into 1 quartile bin, so quartile PSI is naturally elevated even for in-distribution rows. Submit >= 10 rows for representative PSI binning."
+            )
+          );
+        }
+
+        const features = data.features || {};
+        const table = el("table");
+        const thead = el("thead");
+        const hRow = el("tr");
+        ["Feature", "Incoming Mean", "Reference Mean", "Z-Score", "PSI", "Status"].forEach((h) =>
+          hRow.append(el("th", "", h))
+        );
+        thead.append(hRow);
+        table.append(thead);
+
+        const tbody = el("tbody");
+        Object.entries(features).forEach(([fname, stats]) => {
+          const tr = el("tr");
+          const fStatus = String(stats.status || "ok").toUpperCase();
+          tr.append(
+            el("td", "", fname),
+            el("td", "", Number.isFinite(stats.incoming_mean) ? stats.incoming_mean.toFixed(2) : "NaN"),
+            el("td", "", Number.isFinite(stats.reference_mean) ? stats.reference_mean.toFixed(2) : "NaN"),
+            el("td", "", Number.isFinite(stats.z_score) ? stats.z_score.toFixed(2) : "inf"),
+            el("td", "", Number.isFinite(stats.psi) ? stats.psi.toFixed(3) : "inf"),
+            el("td", "", fStatus)
+          );
+          tbody.append(tr);
+        });
+        table.append(tbody);
+        summaryCard.append(table);
+      }
+
       async function postJson(endpoint) {
         const output = document.querySelector("#result");
         try {
@@ -74,8 +272,19 @@
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ rows })
           });
-          output.textContent = JSON.stringify(await response.json(), null, 2);
+          const payload = await response.json();
+          output.textContent = JSON.stringify(payload, null, 2);
+          if (!response.ok) {
+            summaryCard.classList.remove("visible");
+            return;
+          }
+          if (endpoint === "/predict") {
+            renderPredictionSummary(payload);
+          } else {
+            renderDriftSummary(payload);
+          }
         } catch (error) {
+          summaryCard.classList.remove("visible");
           output.textContent = String(error);
         }
       }
