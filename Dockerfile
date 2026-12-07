@@ -10,6 +10,8 @@ RUN uv sync --locked --no-dev
 RUN uv run python scripts/build_student_artifact.py \
     --output-dir artifacts/student-bibb-ridge \
     --data-path data/fixtures/bibb_dazubi_sample.csv
+RUN useradd --create-home --shell /bin/bash appuser && chown -R appuser:appuser /app
+USER appuser
 
 EXPOSE 8000
-CMD ["uv", "run", "python", "scripts/serve_api.py", "--artifact", "artifacts/student-bibb-ridge", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uv", "run", "--no-sync", "python", "scripts/serve_api.py", "--artifact", "artifacts/student-bibb-ridge", "--host", "0.0.0.0", "--port", "8000"]

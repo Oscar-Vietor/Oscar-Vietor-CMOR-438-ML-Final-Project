@@ -80,14 +80,15 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
     assert "SYNTHETIC FIXTURE" in ui_resp.text
     assert "renderErrorSummary" in ui_resp.text
     health = health_resp.json()
-    assert client.app.version == "1.0.0"
+    assert client.app.version == "1.0.1"
     assert health["status"] == "ok"
     assert health["model"] == "ridge_regression"
     assert health["schema_version"] == 1
     assert health["n_features"] == 6
     assert health["q75_threshold"] == pytest.approx(bundle.manifest["q75_threshold"])
-    assert health["is_offline_fixture"] == (
-        bundle.manifest["data_provenance"]["is_offline_fixture"]
+    assert (
+        health["is_offline_fixture"]
+        == (bundle.manifest["data_provenance"]["is_offline_fixture"])
     )
 
     model_resp = client.get("/model")

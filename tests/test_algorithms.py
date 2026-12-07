@@ -57,8 +57,10 @@ def test_estimators_reject_use_before_fit() -> None:
 
 
 def test_student_registry_exposes_only_explicit_implementations() -> None:
+    from dsm_project.algorithms.registry import TEMPLATE_ALGORITHMS
+    from dsm_project.algorithms.student import RidgeRegressor
+
     assert registered_student_algorithms() == (
-        "batch_linear_regression",
         "dbscan",
         "decision_tree_classifier",
         "decision_tree_regressor",
@@ -76,8 +78,12 @@ def test_student_registry_exposes_only_explicit_implementations() -> None:
         "random_forest_regressor",
         "ridge_regression",
     )
-    estimator = create_student_algorithm("batch_linear_regression", learning_rate=0.05)
-    assert isinstance(estimator, BatchLinearRegressor)
+    assert TEMPLATE_ALGORITHMS["batch_linear_regression"] is BatchLinearRegressor
+    estimator = create_student_algorithm("ridge_regression", alpha=1.0)
+    assert isinstance(estimator, RidgeRegressor)
+
+    with pytest.raises(ValueError, match="Unknown student algorithm"):
+        create_student_algorithm("batch_linear_regression")
 
     with pytest.raises(ValueError, match="Unknown student algorithm"):
         create_student_algorithm("unknown_algorithm")
