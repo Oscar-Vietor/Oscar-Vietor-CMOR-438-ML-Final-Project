@@ -19,6 +19,10 @@ from dsm_project.artifacts import (
     load_bundle,
     predict_from_bundle,
 )
+from dsm_project.monitoring.drift import (
+    PredictionAuditLogger,
+    evaluate_feature_drift,
+)
 
 LOGGER = logging.getLogger("dsm_project.service")
 
@@ -65,6 +69,29 @@ class PredictionResponse(BaseModel):
     data_provenance: dict[str, Any] = Field(default_factory=dict)
 
 
+class DriftCheckRequest(BaseModel):
+    """Batch feature payload for feature-drift and missingness evaluation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rows: list[list[float | None]] | None = Field(
+        default=None, min_length=1, max_length=5_000
+    )
+    records: list[dict[str, float | None]] | None = Field(
+        default=None, min_length=1, max_length=5_000
+    )
+    z_threshold: float = Field(default=2.0, gt=0.0)
+    psi_threshold: float = Field(default=0.2, gt=0.0)
+    nan_threshold: float = Field(default=0.05, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _validate_drift_mode(self) -> DriftCheckRequest:
+        """Ensure exactly one of ``rows`` or ``records`` is provided."""
+        if (self.rows is None) == (self.records is None):
+            raise ValueError("Provide exactly one of 'rows' or 'records'")
+        return self
+
+
 def _load_any_bundle(
     artifact_directory: str | Path,
 ) -> tuple[bool, StudentArtifactBundle | Any]:
@@ -75,7 +102,11 @@ def _load_any_bundle(
     return False, load_bundle(source)
 
 
-def create_app(artifact_directory: str | Path) -> FastAPI:
+def create_app(
+    artifact_directory: str | Path,
+    *,
+    audit_log_path: str | Path | None = None,
+) -> FastAPI:
     """Create a FastAPI service pinned to one validated model artifact bundle.
 
     Parameters
@@ -106,6 +137,9 @@ def create_app(artifact_directory: str | Path) -> FastAPI:
     app = FastAPI(title="DSM Final Project API", version="0.1.0")
     app.state.bundle = bundle
     app.state.is_student_bundle = is_student
+    audit_logger = (
+        PredictionAuditLogger(audit_log_path) if audit_log_path is not None else None
+    )
 
     @app.get("/", response_class=HTMLResponse)
     def analytical_client() -> str:
@@ -196,6 +230,14 @@ def create_app(artifact_directory: str | Path) -> FastAPI:
                 "row_count": len(frame),
             },
         )
+        if audit_logger is not None and rates:
+            audit_logger.log_prediction(
+                request_id=request_id,
+                model_name=str(metadata["model_name"]),
+                row_count=len(frame),
+                high_risk_count=sum(risk_flags),
+                mean_predicted_rate_pct=sum(rates) / len(rates),
+            )
         return PredictionResponse(
             request_id=request_id,
             model_name=str(metadata["model_name"]),
@@ -205,5 +247,55 @@ def create_app(artifact_directory: str | Path) -> FastAPI:
             q75_threshold=q75_threshold,
             data_provenance=provenance,
         )
+
+    @app.post("/monitoring/drift")
+    def monitoring_drift(request: DriftCheckRequest) -> dict[str, Any]:
+        """Evaluate batch feature drift against the artifact's reference_stats."""
+        reference_stats = metadata.get("reference_stats")
+        if not reference_stats:
+            raise HTTPException(
+                status_code=400,
+                detail="Loaded artifact does not include reference_stats",
+            )
+        if request.rows is not None:
+            if any(len(row) != len(feature_names) for row in request.rows):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Every row must contain {len(feature_names)} features",
+                )
+            frame = pd.DataFrame(request.rows, columns=feature_names)
+        else:
+            records = request.records or []
+            expected_set = set(feature_names)
+            for idx, rec in enumerate(records):
+                rec_keys = set(rec.keys())
+                missing = sorted(expected_set - rec_keys)
+                unknown = sorted(rec_keys - expected_set)
+                if missing or unknown:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"Record {idx} feature mismatch: "
+                            f"missing={missing}, unknown={unknown}"
+                        ),
+                    )
+            frame = pd.DataFrame(
+                [[rec[col] for col in feature_names] for rec in records],
+                columns=feature_names,
+            )
+
+        report = evaluate_feature_drift(
+            reference_stats,
+            frame,
+            z_threshold=request.z_threshold,
+            psi_threshold=request.psi_threshold,
+            nan_threshold=request.nan_threshold,
+        )
+        if audit_logger is not None:
+            audit_logger.log_drift(
+                model_name=str(metadata["model_name"]),
+                drift_report=report,
+            )
+        return report
 
     return app

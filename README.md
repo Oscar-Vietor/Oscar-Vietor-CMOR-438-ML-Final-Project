@@ -38,6 +38,8 @@ Optional local configuration:
 cp configs/student.toml.example configs/student.toml
 ```
 
+For building the portable student artifact bundle (`scripts/build_student_artifact.py`), serving the FastAPI prediction & drift API (`scripts/serve_api.py`), and running batch drift checks (`scripts/check_drift.py`), see the operational runbook in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+
 ---
 
 ## 3. Running Tests & Quality Checks

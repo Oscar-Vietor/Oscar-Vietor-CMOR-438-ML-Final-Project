@@ -1,0 +1,180 @@
+"""Unit and integration tests for drift monitoring, audit logging, and API."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from dsm_project.artifacts import build_and_save_student_artifact
+from dsm_project.data.bibb_modeling import PRE_OUTCOME_FEATURE_COLUMNS
+from dsm_project.monitoring import PredictionAuditLogger, evaluate_feature_drift
+from dsm_project.service import create_app
+
+FIXTURE_CSV = Path("data/fixtures/bibb_dazubi_sample.csv")
+
+
+def _reference_stats() -> dict[str, dict[str, float]]:
+    return {
+        col: {
+            "mean": 25.0,
+            "std": 5.0,
+            "min": 10.0,
+            "max": 40.0,
+            "q25": 21.5,
+            "median": 25.0,
+            "q75": 28.5,
+        }
+        for col in PRE_OUTCOME_FEATURE_COLUMNS
+    }
+
+
+def test_evaluate_feature_drift_ok_warning_and_alert() -> None:
+    ref = _reference_stats()
+    rng = np.random.default_rng(438)
+    in_dist = pd.DataFrame(
+        np.clip(rng.normal(25.0, 5.0, size=(200, 6)), 10.0, 40.0),
+        columns=PRE_OUTCOME_FEATURE_COLUMNS,
+    )
+    ok_report = evaluate_feature_drift(ref, in_dist)
+    assert ok_report["status"] == "ok"
+    assert ok_report["alerts"] == []
+    assert ok_report["warnings"] == []
+
+    shifted = in_dist.copy()
+    shifted["new_contracts_foreign_pct"] = 55.0
+    alert_report = evaluate_feature_drift(ref, shifted)
+    assert alert_report["status"] == "alert"
+    assert "new_contracts_foreign_pct" in alert_report["alerts"]
+    feat_diag = alert_report["features"]["new_contracts_foreign_pct"]
+    assert feat_diag["z_score"] >= 2.0
+    assert feat_diag["out_of_range_rate"] == pytest.approx(1.0)
+
+    mild = in_dist.copy()
+    mild.iloc[0, 0] = 41.0
+    warn_report = evaluate_feature_drift(ref, mild)
+    assert warn_report["status"] in ("warning", "alert")
+
+
+def test_evaluate_feature_drift_flags_nan_heavy_inputs() -> None:
+    ref = _reference_stats()
+    df = pd.DataFrame(
+        np.full((20, 6), 25.0),
+        columns=PRE_OUTCOME_FEATURE_COLUMNS,
+    )
+    df.iloc[:4, 1] = np.nan
+    report = evaluate_feature_drift(ref, df, nan_threshold=0.05)
+    assert report["status"] == "alert"
+    assert "new_contracts_foreign_pct" in report["alerts"]
+    assert report["features"]["new_contracts_foreign_pct"]["missing_rate"] == (
+        pytest.approx(0.20)
+    )
+
+
+def test_prediction_audit_logger_round_trip(tmp_path: Path) -> None:
+    log_path = tmp_path / "logs" / "audit.jsonl"
+    logger = PredictionAuditLogger(log_path)
+    logger.log_prediction(
+        request_id="req-1",
+        model_name="ridge_regression",
+        row_count=3,
+        high_risk_count=1,
+        mean_predicted_rate_pct=28.4,
+    )
+    logger.log_drift(
+        model_name="ridge_regression",
+        drift_report={"status": "ok", "n_rows": 3, "alerts": [], "warnings": []},
+    )
+    records = logger.read_records()
+    assert len(records) == 2
+    assert records[0]["event_type"] == "prediction"
+    assert records[0]["request_id"] == "req-1"
+    assert records[1]["event_type"] == "drift_check"
+    assert records[1]["status"] == "ok"
+
+
+def test_monitoring_drift_endpoint_and_audit_log_integration(tmp_path: Path) -> None:
+    bundle, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "student_bundle",
+        data_path=FIXTURE_CSV,
+    )
+    audit_path = tmp_path / "audit.jsonl"
+    client = TestClient(create_app(saved_dir, audit_log_path=audit_path))
+
+    fixture_df = pd.read_csv(FIXTURE_CSV)
+    rows = fixture_df[list(PRE_OUTCOME_FEATURE_COLUMNS)].head(10).values.tolist()
+
+    pred_resp = client.post("/predict", json={"rows": rows[:2]})
+    assert pred_resp.status_code == 200
+
+    drift_ok = client.post("/monitoring/drift", json={"rows": rows})
+    assert drift_ok.status_code == 200
+    assert drift_ok.json()["n_rows"] == 10
+
+    shifted_rows = [[99.0, 99.0, 99.0, 99.0, 99.0, 99.0] for _ in range(5)]
+    drift_alert = client.post("/monitoring/drift", json={"rows": shifted_rows})
+    assert drift_alert.status_code == 200
+    assert drift_alert.json()["status"] == "alert"
+
+    records = PredictionAuditLogger(audit_path).read_records()
+    assert [rec["event_type"] for rec in records] == [
+        "prediction",
+        "drift_check",
+        "drift_check",
+    ]
+    assert bundle.manifest["model_name"] == "ridge_regression"
+
+
+def test_check_drift_cli_exit_codes(tmp_path: Path) -> None:
+    _, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "student_bundle",
+        data_path=FIXTURE_CSV,
+    )
+    audit_path = tmp_path / "cli_audit.jsonl"
+
+    ok_proc = subprocess.run(
+        [
+            sys.executable,
+            "scripts/check_drift.py",
+            "--artifact",
+            str(saved_dir),
+            "--input-csv",
+            str(FIXTURE_CSV),
+            "--audit-log",
+            str(audit_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ok_proc.returncode in (0, 2)
+    report = json.loads(ok_proc.stdout)
+    assert report["n_rows"] == 80
+
+    shifted_csv = tmp_path / "shifted.csv"
+    pd.DataFrame(
+        [[95.0, 95.0, 95.0, 95.0, 95.0, 95.0]] * 10,
+        columns=PRE_OUTCOME_FEATURE_COLUMNS,
+    ).to_csv(shifted_csv, index=False)
+
+    alert_proc = subprocess.run(
+        [
+            sys.executable,
+            "scripts/check_drift.py",
+            "--artifact",
+            str(saved_dir),
+            "--input-csv",
+            str(shifted_csv),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert alert_proc.returncode == 2
+    assert json.loads(alert_proc.stdout)["status"] == "alert"
