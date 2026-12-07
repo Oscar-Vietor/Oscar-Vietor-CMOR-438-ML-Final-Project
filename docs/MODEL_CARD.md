@@ -2,11 +2,11 @@
 
 ## Model identity
 
-- **Artifact name / target bundle:** `TO BE VERIFIED` (planned path: `artifacts/bibb-dazubi-dissolution-classifier/` and `artifacts/bibb-dazubi-dissolution-regressor/` via `dsm_project.artifacts.save_bundle`).
-- **Source revision:** `TO BE VERIFIED` (branch stack `team/german-bibb-dazubi` -> `team/destatis-21211` -> `team/us-apprenticeship`, base docs prepared after `0b43ed409f29f829e09408b2675828c571e200e5`).
+- **Artifact name / target bundle:** `StudentArtifactBundle` (`manifest.json` + `weights.npz`, built via `scripts/build_student_artifact.py` into `artifacts/student-bibb-ridge/`).
+- **Source revision:** `main` (incorporating Notebooks 01–06, `STUDENT_ALGORITHMS`, and `dsm_project.monitoring`).
 - **Training-data identity:** Non-leaking modeling table `data/local/bibb_dazubi_modeling_table.csv` built via `dsm_project.data.bibb_modeling.write_bibb_modeling_table` from finalized `data/finalized/de_bibb_dazubi/bibb_dazubi_indicators_states_2025_clean.csv` (`3,789` raw state-occupation rows -> `1,923` filtered rows across `227` occupations and `16` Bundesländer; train `1,433` rows / `170` occupations, holdout `490` rows / `57` unseen occupations, `0` group overlap).
 - **Configuration identity:** [configs/student.toml.example](../configs/student.toml.example) (copied/adapted locally to git-ignored `configs/student.toml`).
-- **Course package version:** `dsm-final-project 0.1.0` (`uv.lock` SHA-256 `06F87F850838BE99443916EC5933F08C41D1D7BF5748DCF64032A305D6C81570`; upstream template release tag `TO BE VERIFIED`).
+- **Course package version:** `dsm-final-project 0.1.0` (`uv.lock` SHA-256 `06F87F850838BE99443916EC5933F08C41D1D7BF5748DCF64032A305D6C81570`; self-contained local package).
 
 ## Intended use
 
@@ -22,11 +22,11 @@
 
 - **Preprocessing & leakage guards:** Filter out `is_total_row == True` (`"Insgesamt"`), retain complete-case finite observations on strictly pre-outcome entrant shares (`new_contracts_female_pct`, `new_contracts_foreign_pct`, `new_contracts_no_lower_sec_pct`, `new_contracts_lower_sec_pct`, `new_contracts_intermediate_sec_pct`, `new_contracts_upper_sec_pct`), standardize numeric predictors via `StandardScaler` fit strictly inside training folds, and exclude all contemporaneous outcomes (`early_terminations_total`, `final_exams_*`, `success_rate_*`, `apprentices_stock_*`).
 - **Candidate families & baselines:**
-  - *Regression:* `MeanRegressor` baseline, `LinearRegression` / `Ridge(solver="svd")`, `BatchLinearRegressor`, student `RidgeRegressor` (`"ridge_regression"`), depth-bounded `DecisionTreeRegressor` (`max_depth=4`), `RandomForestRegressor`, `GradientBoostingRegressor`, and `KNeighborsRegressor` / `SVR` (`MLPRegressor` excluded per [PRODUCT_CONTRACT.md](PRODUCT_CONTRACT.md)).
-  - *Classification:* `MajorityClassifier` baseline, `LogisticRegression`, `LinearSVC` / `RBF SVC`, student `LogisticClassifier` (`"logistic_regression"`), student `DecisionTreeClassifier` (`"decision_tree_classifier"`, `max_depth=4`), `RandomForestClassifier`, and `GradientBoostingClassifier`.
+  - *Regression:* `MeanRegressor` baseline, `LinearRegression` / `Ridge(solver="svd")`, `BatchLinearRegressor`, student `RidgeRegressor` (`"ridge_regression"`), `DecisionTreeRegressor`, `KNNRegressor`, `RandomForestRegressor`, `GradientBoostingRegressor`, and `MLPRegressor`.
+  - *Classification:* `MajorityClassifier` baseline, `LogisticRegression`, `LinearSVC` / `RBF SVC`, student `LogisticClassifier` (`"logistic_regression"`), `LinearSVM` (`"linear_svm"`), `DecisionTreeClassifier`, `KNNClassifier`, `RandomForestClassifier`, `GradientBoostingClassifier`, and `MLPClassifier`.
 - **Split boundary:** Grouped holdout (`GroupShuffleSplit` / `GroupKFold`) keyed on `group_column = "occupation_name"` (`test_fraction = 0.25`, `random_state = 438`) so identical occupations do not appear in both training and test sets. For longitudinal companions (`destatis_21211`, `us_unions`, `us_apprenticeship` restricted to `FY 2014–2021`), chronological forward splits (`time_column`) apply.
-- **Selection metric, uncertainty, & final-test status:** Regression selected via grouped-CV `root_mean_squared_error` (plus MAE / R²); classification via grouped-CV `ROC-AUC` / `balanced_accuracy` (plus PR-AUC / Brier) with `n = 1,000` occupation-cluster bootstrap confidence intervals; unsupervised clustering via silhouette score and 20-seed pairwise `ARI` (`>= 0.80` stability target).
-  - **Final-test / execution status:** `2026-12-02`/`2026-12-03` for all four completed case-study notebooks (Notebooks 01–04).
+- **Selection metric, uncertainty, & final-test status:** Regression selected via grouped-CV `root_mean_squared_error` (plus MAE / R²); classification via grouped-CV `ROC-AUC` / `balanced_accuracy` (plus PR-AUC / Brier) with occupation-cluster bootstrap confidence intervals; unsupervised clustering via silhouette score, multi-seed / subsample `ARI` (`>= 0.80` stability target), and density-percolation checks.
+  - **Final-test / execution status:** Verified across all six completed case-study notebooks (`01`–`06`) under both local finalized data and offline `data/fixtures/`.
 
 ## Evaluation
 
@@ -41,6 +41,10 @@
 - **Notebook 04 — German Unsupervised Occupation-Tier Clustering (`notebooks/04-bibb-occupation-tier-clustering.ipynb`, `n = 227` occupations aggregated from `1,923` rows, `p = 6` standardized pre-outcome shares):**
   - Student `PCA` captures `72.72%` of variance in `PC1+PC2` (`47.36%` + `25.36%`) and `85.39%` in `PC1–PC3` (`2`-component reconstruction MSE `0.2728`), matching `sklearn.decomposition.PCA` to `3.331e-16` EVR max diff and `1.199e-14` projection max diff.
   - Student `KMeans` achieves `20`-seed `ARI = 0.9579` (`silhouette = 0.3192`, `sk_ARI = 1.0000`) at `K = 3` and `20`-seed `ARI = 0.9425 ± 0.0917` (`inertia = 554.745`, `silhouette = 0.2828`, `min_size = 34`, `sk_ARI = 0.9443`) at `K = 4` (testing Protsch & Solga 2016), separating held-out realized dissolution rates from `34.16%` mean (`34.00%` median) in Tier 0 (lowest schooling, `n = 50`) down to `14.78%` mean (`13.94%` median) in Tier 3 (*Abitur*, `n = 34`), with intermediate female service/office (`27.23%`, `n = 50`) and male craft/industrial (`23.59%`, `n = 93`) tiers; well-sampled sensitivity (`n_state_cells >= 5`, `n = 149`) yields `ARI = 0.5935`.
+- **Notebook 05 — BIBB DAZUBI 2025 Nonlinear, Ensemble & Neural Comparison (`notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb`):**
+  - Evaluates `DecisionTreeRegressor`, `KNNRegressor`/`KNNClassifier`, `RandomForestRegressor`/`RandomForestClassifier`, `GradientBoostingRegressor`/`GradientBoostingClassifier`, and `MLPRegressor`/`MLPClassifier` on the same grouped `occupation_name` split with 300-replicate occupation-cluster bootstrap CIs, `k`-sweep and training-loss convergence curves, chamber-sector (`ausbildungsbereich`) error slices, and `scikit-learn` differential checks.
+- **Notebook 06 — U.S. State Density Clustering (`notebooks/06-us-density-clustering-dbscan.ipynb`, `n = 51`, `FY 2014–2021`):**
+  - Student `DBSCAN` matches `sklearn.cluster.DBSCAN` (`ARI = 1.0`) across all 15 `(eps, min_samples)` grid points; at `eps = 1.5, min_samples = 4` it recovers `3` dense core clusters (`21` core, `11` border, `silhouette = 0.2855` on non-noise states, `ARI = 0.8582` vs. `KMeans(K=3)`), flags `19` sparse jurisdictions as noise (`-1`), and reports 90% subsample perturbation `ARI` stability.
 
 ## Limitations and monitoring
 
@@ -49,4 +53,4 @@
   - *Multiple-of-3 confidentiality noise:* Small counts (`3–18`) incur up to `±1` rounding error per cell, which can jitter derived shares near the `Q75` classification boundary.
   - *2024 NRW MFA & `lq_method_flag == "E"` anomalies:* Any 2024–2025 comparison must inspect `nrw_part_time_2024_caution` and `lq_method_flag` fallback cells (`120` state rows nationally).
   - *Out-of-scope inputs:* Reject missing/`NaN` features (`*`), non-German occupations, mixed `"Insgesamt"` aggregate rows, or post-outcome counts at prediction time.
-- **Drift, delayed outcomes, & monitoring (`TO BE VERIFIED`):** Annual census lag (reference Dec 31 published ~8–12 months later) creates delayed outcome feedback; input distribution drift checks on `new_contracts_foreign_pct` and `new_contracts_upper_sec_pct`, suppression-fraction monitoring, and rollback procedures to `MajorityClassifier` / prior approved bundle are `TO BE VERIFIED`.
+- **Drift, delayed outcomes, & monitoring:** Annual census lag (reference Dec 31 published ~8–12 months later) creates delayed outcome feedback; input distribution drift checks (`z_score`, quartile `psi`, `out_of_range_rate`, `missing_rate`) are implemented in `dsm_project.monitoring.drift.evaluate_feature_drift`, `POST /monitoring/drift`, and `scripts/check_drift.py`, with incident-response and rollback procedures documented in [`docs/OPERATIONS.md`](OPERATIONS.md).

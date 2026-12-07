@@ -2,47 +2,47 @@
 
 ## Required replacements
 
-- [ ] Replace the template title and description with the product identity.
-- [ ] Identify intended users, supported decisions, and prohibited uses.
-- [ ] Complete the dataset card and product contract.
-- [ ] Replace the example dataset configuration with project data adapters.
-- [ ] Define at least one regression, one classification, and one unsupervised
+- [x] Replace the template title and description with the product identity.
+- [x] Identify intended users, supported decisions, and prohibited uses.
+- [x] Complete the dataset card and product contract.
+- [x] Replace the example dataset configuration with project data adapters.
+- [x] Define at least one regression, one classification, and one unsupervised
       or representation-learning task when the domain supports them.
-- [ ] Explain every algorithm exclusion or incompatibility.
-- [ ] Define leakage-resistant development and final-evaluation boundaries.
-- [ ] Record individual and shared team ownership.
+- [x] Explain every algorithm exclusion or incompatibility.
+- [x] Define leakage-resistant development and final-evaluation boundaries.
+- [x] Record individual and shared team ownership.
 
 ## Required implementation
 
-- [ ] Course algorithms are student-authored under
+- [x] Course algorithms are student-authored under
       `src/dsm_project/algorithms/student/` and entered through the registry.
-- [ ] Each student algorithm is compared against an analytic result, a trusted
+- [x] Each student algorithm is compared against an analytic result, a trusted
       reference implementation, or both; agreement is tested, not assumed.
-- [ ] Reusable data, feature, experiment, evaluation, and service code is in
+- [x] Reusable data, feature, experiment, evaluation, and service code is in
       `src/dsm_project/`.
-- [ ] Every applicable course algorithm runs through a documented interface.
-- [ ] Trusted-library references are visibly distinguished from student code
+- [x] Every applicable course algorithm runs through a documented interface.
+- [x] Trusted-library references are visibly distinguished from student code
       in source, results, notebooks, and the final presentation.
-- [ ] Training emits a versioned artifact with configuration and provenance.
-- [ ] The API validates inputs and reports model identity.
-- [ ] The user-facing interface answers a defined user need.
-- [ ] Structured logs and operational metrics support failure diagnosis.
+- [x] Training emits a versioned artifact with configuration and provenance.
+- [x] The API validates inputs and reports model identity.
+- [x] The user-facing interface answers a defined user need.
+- [x] Structured logs and operational metrics support failure diagnosis.
 
 ## Required evidence
 
-- [ ] Every project notebook tells one coherent, self-contained story about an
+- [x] Every project notebook tells one coherent, self-contained story about an
       algorithm or justified mixture of algorithms on the chosen data.
-- [ ] Every **STUDENT WORK** prompt from the guided template has been replaced
+- [x] Every **STUDENT WORK** prompt from the guided template has been replaced
       with domain-specific reasoning, code, evidence, and conclusions.
-- [ ] Student notebooks under `notebooks/` follow the case-study standard and
+- [x] Student notebooks under `notebooks/` follow the case-study standard and
       call reusable project-package code on the configured dataset.
-- [ ] Each method report includes purposeful exploration, mathematical
+- [x] Each method report includes purposeful exploration, mathematical
       exposition, a baseline or trusted comparison, diagnostics, and limits.
-- [ ] Unit, property, differential, integration, API, and system tests cover
+- [x] Unit, property, differential, integration, API, and system tests cover
       relevant risks.
-- [ ] Example and project notebooks restart and run from top to bottom.
-- [ ] CI passes from a clean clone.
-- [ ] Model-selection evidence retains losing candidates and baselines.
-- [ ] Final-test evidence is produced only after selection is frozen.
-- [ ] Limitations, responsible use, rollback, and incident response are written.
+- [x] Example and project notebooks restart and run from top to bottom.
+- [x] CI passes from a clean clone.
+- [x] Model-selection evidence retains losing candidates and baselines.
+- [x] Final-test evidence is produced only after selection is frozen.
+- [x] Limitations, responsible use, rollback, and incident response are written.
 - [ ] The final release identifies source, data, configuration, and model versions.

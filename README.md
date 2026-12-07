@@ -94,7 +94,7 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01-bibb-dis
 │   └── local/                  # Git-ignored modeling-view tables (e.g. bibb_dazubi_modeling_table.csv)
 ├── docs/                       # Product contract, dataset card, model card, ADRs, & operations guide
 ├── examples/                   # Reference course-topic notebooks (read-only template exemplars)
-├── notebooks/                  # Student applied case-study notebooks (01–04 completed; 05–06 planned)
+├── notebooks/                  # Student applied case-study notebooks (01–06 completed)
 ├── scripts/                    # Reproducible pull_*.py, build_*_clean.py, setup_project.py, & smoke_test.py
 ├── src/dsm_project/
 │   ├── algorithms/
@@ -121,14 +121,15 @@ All student-authored estimators live in `src/dsm_project/algorithms/student/` (z
 | --- | --- | --- | --- | --- |
 | 1 | **Linear regression** | `RidgeRegressor` (`student/ridge.py`) | `"ridge_regression"` | `notebooks/01-bibb-dissolution-rate-regression.ipynb` (Implemented, PR `#20` / `#28`) |
 | 2 | **Logistic regression** | `LogisticClassifier` (`student/logistic.py`) | `"logistic_regression"` | `notebooks/02-bibb-dissolution-risk-classification.ipynb` (Implemented, PR `#21` / `#31`) |
-| 3 | **Neural network** | `MLPClassifier` / `MLPRegressor` (`student/neural.py`, *planned*) | `"mlp_classifier"` / `"mlp_regressor"` | `notebooks/05-bibb-nonlinear-and-neural-models.ipynb` (*Planned*, Issues `#38` / `#39`) |
-| 4 | **K-nearest neighbors** | `KNeighborsClassifier` / `KNeighborsRegressor` (`student/neighbors.py`, *planned*) | `"knn_classifier"` / `"knn_regressor"` | `notebooks/05-bibb-nonlinear-and-neural-models.ipynb` (*Planned*, Issues `#38` / `#39`) |
-| 5 | **Classification and regression trees** | `DecisionTreeClassifier` (`student/trees.py`); `DecisionTreeRegressor` (*planned* in `student/trees.py`) | `"decision_tree_classifier"`; `"decision_tree_regressor"` | `notebooks/02-bibb-dissolution-risk-classification.ipynb` (Classifier implemented, PR `#22` / `#31`); `notebooks/05-*` (Regressor *planned*, Issues `#38` / `#39`) |
-| 6 | **Random forests** | `RandomForestClassifier` / `RandomForestRegressor` (`student/ensembles.py`, *planned*) | `"random_forest_classifier"` / `"random_forest_regressor"` | `notebooks/05-bibb-nonlinear-and-neural-models.ipynb` (*Planned*, Issues `#38` / `#39`) |
-| 7 | **Additional ensemble method** | `GradientBoostingClassifier` / `GradientBoostingRegressor` (`student/ensembles.py`, *planned*) | `"gradient_boosting_classifier"` / `"gradient_boosting_regressor"` | `notebooks/05-bibb-nonlinear-and-neural-models.ipynb` (*Planned*, Issues `#38` / `#39`) |
-| 8 | **PCA** | `PCA` (`student/decomposition.py`) | `"pca"` | `notebooks/03-us-union-apprenticeship-clustering.ipynb` & `notebooks/04-bibb-occupation-tier-clustering.ipynb` (Implemented, PR `#24` / `#33` / `#35`) |
-| 9 | **K-means clustering** | `KMeans` (`student/clustering.py`) | `"kmeans"` | `notebooks/03-us-union-apprenticeship-clustering.ipynb` & `notebooks/04-bibb-occupation-tier-clustering.ipynb` (Implemented, PR `#23` / `#33` / `#35`) |
-| 10 | **DBSCAN** | `DBSCAN` (`student/clustering.py`, *planned*) | `"dbscan"` | `notebooks/06-density-based-clustering-diagnostics.ipynb` (*Planned*, Issues `#38` / `#39`) |
+| 3 | **Neural network** | `MLPClassifier` / `MLPRegressor` (`student/neural_networks.py`) | `"mlp_classifier"` / `"mlp_regressor"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
+| 4 | **K-nearest neighbors** | `KNNClassifier` / `KNNRegressor` (`student/neighbors.py`) | `"knn_classifier"` / `"knn_regressor"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
+| 5 | **Classification and regression trees** | `DecisionTreeClassifier` / `DecisionTreeRegressor` (`student/trees.py`) | `"decision_tree_classifier"` / `"decision_tree_regressor"` | `notebooks/02-bibb-dissolution-risk-classification.ipynb` & `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
+| 6 | **Random forests** | `RandomForestClassifier` / `RandomForestRegressor` (`student/ensembles.py`) | `"random_forest_classifier"` / `"random_forest_regressor"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
+| 7 | **Additional ensemble method** | `GradientBoostingClassifier` / `GradientBoostingRegressor` (`student/ensembles.py`) | `"gradient_boosting_classifier"` / `"gradient_boosting_regressor"` | `notebooks/05-bibb-nonlinear-and-ensemble-models.ipynb` (Implemented) |
+| 8 | **PCA** | `PCA` (`student/decomposition.py`) | `"pca"` | `notebooks/03-us-union-apprenticeship-clustering.ipynb` & `notebooks/04-bibb-occupation-tier-clustering.ipynb` (Implemented) |
+| 9 | **K-means clustering** | `KMeans` (`student/clustering.py`) | `"kmeans"` | `notebooks/03-us-union-apprenticeship-clustering.ipynb` & `notebooks/04-bibb-occupation-tier-clustering.ipynb` (Implemented) |
+| 10 | **DBSCAN** | `DBSCAN` (`student/clustering.py`) | `"dbscan"` | `notebooks/06-us-density-clustering-dbscan.ipynb` (Implemented) |
+| 11 | **Linear SVM** | `LinearSVM` (`student/svm.py`) | `"linear_svm"` | Registered in `STUDENT_ALGORITHMS` with `sklearn.svm.LinearSVC` differential tests (PR `#57`) |
 
 ---
 
