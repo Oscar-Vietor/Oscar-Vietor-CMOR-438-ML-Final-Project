@@ -23,7 +23,7 @@
       body { margin: 0; background: var(--bg); color: #18212b; line-height: 1.45; }
       main { max-width: 880px; margin: 2.5rem auto; padding: 2rem; background: var(--surface); border-radius: 12px; box-shadow: 0 8px 30px #00205b1a; }
       h1 { color: var(--navy); margin-top: 0; margin-bottom: .4rem; }
-      .meta { background: #eef2f5; padding: .75rem 1rem; border-radius: 6px; font-size: .9rem; margin-bottom: 1.25rem; }
+      .meta { background: #eef2f5; padding: .75rem 1rem; border-radius: 6px; font-size: .9rem; margin-bottom: 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
       .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
       label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .25rem; }
       input[type="number"], textarea { box-sizing: border-box; width: 100%; padding: .45rem; font-family: monospace; border: 1px solid var(--border); border-radius: 6px; }
@@ -103,7 +103,13 @@
         try {
           const resp = await fetch("/health");
           const data = await resp.json();
-          healthEl.textContent = `Active model: ${data.model} | schema v${data.schema_version} | features: ${data.n_features} | q75 threshold: ${data.q75_threshold !== null ? data.q75_threshold.toFixed(2) + "%" : "N/A"}`;
+          const summary = `Active model: ${data.model} | schema v${data.schema_version} | features: ${data.n_features} | q75 threshold: ${data.q75_threshold !== null ? data.q75_threshold.toFixed(2) + "%" : "N/A"}`;
+          const sourceBadge = el(
+            "span",
+            `badge ${data.is_offline_fixture ? "badge-warn" : "badge-ok"}`,
+            data.is_offline_fixture ? "SYNTHETIC FIXTURE" : "FULL LOCAL DATASET"
+          );
+          healthEl.replaceChildren(el("span", "", summary), sourceBadge);
         } catch (err) {
           healthEl.textContent = `Health check failed: ${String(err)}`;
         }
@@ -263,6 +269,28 @@
         summaryCard.append(table);
       }
 
+      function renderErrorSummary(status, detail) {
+        summaryCard.replaceChildren();
+        summaryCard.classList.add("visible");
+
+        const header = el("div", "card-header");
+        const left = el("div");
+        left.append(
+          el("div", "metric-label", "Validation / Request Error"),
+          el("div", "big-metric", status ? `HTTP ${status}` : "Client Error")
+        );
+        header.append(left, el("span", "badge badge-alert", status === 422 ? "INVALID INPUT (422)" : "REQUEST FAILED"));
+        summaryCard.append(header);
+
+        const message = Array.isArray(detail)
+          ? detail.map((item) => `${(item.loc || []).join(".")}: ${item.msg}`).join("; ")
+          : (typeof detail === "string" ? detail : JSON.stringify(detail));
+        const banner = el("div", "info-banner", message || "Request failed. Check input shape and values.");
+        banner.style.background = "var(--alert-bg)";
+        banner.style.color = "var(--alert-fg)";
+        summaryCard.append(banner);
+      }
+
       async function postJson(endpoint) {
         const output = document.querySelector("#result");
         try {
@@ -275,7 +303,7 @@
           const payload = await response.json();
           output.textContent = JSON.stringify(payload, null, 2);
           if (!response.ok) {
-            summaryCard.classList.remove("visible");
+            renderErrorSummary(response.status, payload.detail ?? payload);
             return;
           }
           if (endpoint === "/predict") {
@@ -284,7 +312,7 @@
             renderDriftSummary(payload);
           }
         } catch (error) {
-          summaryCard.classList.remove("visible");
+          renderErrorSummary(null, String(error));
           output.textContent = String(error);
         }
       }

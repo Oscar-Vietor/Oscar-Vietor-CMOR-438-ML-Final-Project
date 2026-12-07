@@ -133,8 +133,9 @@ def create_app(
         float(metadata["q75_threshold"]) if "q75_threshold" in metadata else None
     )
     provenance = dict(metadata.get("data_provenance", metadata.get("dataset", {})))
+    is_offline_fixture = bool(provenance.get("is_offline_fixture", False))
 
-    app = FastAPI(title="DSM Final Project API", version="0.1.0")
+    app = FastAPI(title="DSM Final Project API", version="1.0.0")
     app.state.bundle = bundle
     app.state.is_student_bundle = is_student
     audit_logger = (
@@ -156,6 +157,7 @@ def create_app(
             "schema_version": metadata["schema_version"],
             "n_features": len(feature_names),
             "q75_threshold": q75_threshold,
+            "is_offline_fixture": is_offline_fixture,
         }
 
     @app.get("/model")
@@ -210,13 +212,19 @@ def create_app(
         request_id = str(uuid4())
         if is_student:
             out = predict_from_bundle(bundle, frame)
-            rates = [float(v) for v in out["predicted_dissolution_rate_pct"]]
-            risk_flags = [int(v) for v in out["high_dissolution_risk"]]
+            rates = [
+                max(0.0, min(100.0, float(v)))
+                for v in out["predicted_dissolution_rate_pct"]
+            ]
+            risk_flags = [
+                int(r >= q75_threshold) if q75_threshold is not None else int(f)
+                for r, f in zip(rates, out["high_dissolution_risk"], strict=True)
+            ]
             predictions: list[Any] = rates
         else:
             raw_preds = bundle.estimator.predict(frame).tolist()
             predictions = raw_preds
-            rates = [float(v) for v in raw_preds]
+            rates = [max(0.0, min(100.0, float(v))) for v in raw_preds]
             risk_flags = [
                 int(v >= q75_threshold) if q75_threshold is not None else int(round(v))
                 for v in rates
