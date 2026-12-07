@@ -180,9 +180,9 @@ class DecisionTreeClassifier(_StudentClassifierMixin):
             if isinstance(max_depth, bool) or not isinstance(
                 max_depth, (int, np.integer)
             ):
-                raise ValueError("max_depth must be a positive integer or None")
-            if int(max_depth) <= 0:
-                raise ValueError("max_depth must be positive when provided")
+                raise ValueError("max_depth must be a nonnegative integer or None")
+            if int(max_depth) < 0:
+                raise ValueError("max_depth must be nonnegative when provided")
         if isinstance(min_samples_split, bool) or not isinstance(
             min_samples_split, (int, np.integer)
         ):
@@ -557,12 +557,38 @@ class DecisionTreeRegressor(_StudentRegressorMixin):
         random_state: int | None = None,
         min_impurity_decrease: float = 0.0,
     ) -> None:
+        self._validate_hyperparameters(
+            max_depth=max_depth,
+            min_samples_split=min_samples_split,
+            min_samples_leaf=min_samples_leaf,
+            max_features=max_features,
+            random_state=random_state,
+            min_impurity_decrease=min_impurity_decrease,
+        )
+        self.max_depth = None if max_depth is None else int(max_depth)
+        self.min_samples_split = int(min_samples_split)
+        self.min_samples_leaf = int(min_samples_leaf)
+        self.max_features = max_features
+        self.random_state = None if random_state is None else int(random_state)
+        self.min_impurity_decrease = float(min_impurity_decrease)
+
+    @staticmethod
+    def _validate_hyperparameters(
+        *,
+        max_depth: object,
+        min_samples_split: object,
+        min_samples_leaf: object,
+        max_features: object,
+        random_state: object,
+        min_impurity_decrease: object,
+    ) -> None:
+        """Validate regression tree splitting and regularization hyperparameters."""
         if max_depth is not None and (
             isinstance(max_depth, bool)
             or not isinstance(max_depth, (int, np.integer))
-            or int(max_depth) < 1
+            or int(max_depth) < 0
         ):
-            raise ValueError("max_depth must be None or a positive integer")
+            raise ValueError("max_depth must be None or a nonnegative integer")
         if (
             isinstance(min_samples_split, bool)
             or not isinstance(min_samples_split, (int, np.integer))
@@ -576,7 +602,9 @@ class DecisionTreeRegressor(_StudentRegressorMixin):
         ):
             raise ValueError("min_samples_leaf must be an integer >= 1")
         if isinstance(min_impurity_decrease, bool) or (
-            not np.isfinite(min_impurity_decrease) or min_impurity_decrease < 0.0
+            not isinstance(min_impurity_decrease, (int, float, np.number))
+            or not np.isfinite(min_impurity_decrease)
+            or min_impurity_decrease < 0.0
         ):
             raise ValueError("min_impurity_decrease must be finite and >= 0.0")
         if isinstance(max_features, bool):
@@ -586,13 +614,6 @@ class DecisionTreeRegressor(_StudentRegressorMixin):
             or not isinstance(random_state, (int, np.integer))
         ):
             raise ValueError("random_state must be None or an integer")
-
-        self.max_depth = None if max_depth is None else int(max_depth)
-        self.min_samples_split = int(min_samples_split)
-        self.min_samples_leaf = int(min_samples_leaf)
-        self.max_features = max_features
-        self.random_state = None if random_state is None else int(random_state)
-        self.min_impurity_decrease = float(min_impurity_decrease)
 
     @staticmethod
     def _mse(targets: NDArray[np.float64]) -> float:
@@ -756,6 +777,14 @@ class DecisionTreeRegressor(_StudentRegressorMixin):
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
         """Fit the CART regression tree on ``(features, targets)``."""
+        self._validate_hyperparameters(
+            max_depth=self.max_depth,
+            min_samples_split=self.min_samples_split,
+            min_samples_leaf=self.min_samples_leaf,
+            max_features=self.max_features,
+            random_state=self.random_state,
+            min_impurity_decrease=self.min_impurity_decrease,
+        )
         array = self._validate_features(features)
         y = np.asarray(targets, dtype=float)
         if y.ndim != 1 or y.shape[0] != array.shape[0]:

@@ -73,6 +73,43 @@ class _MLPBase(_StudentEstimatorBase):
         tol: float = 1e-4,
         random_state: int | None = None,
     ) -> None:
+        parsed_layers = self._validate_hyperparameters(
+            hidden_layer_sizes=hidden_layer_sizes,
+            activation=activation,
+            alpha=alpha,
+            learning_rate_init=learning_rate_init,
+            max_iter=max_iter,
+            batch_size=batch_size,
+            tol=tol,
+            random_state=random_state,
+        )
+        self.hidden_layer_sizes = (
+            hidden_layer_sizes
+            if isinstance(hidden_layer_sizes, tuple)
+            and all(type(w) is int for w in hidden_layer_sizes)
+            else tuple(parsed_layers)
+        )
+        self.activation = activation
+        self.alpha = float(alpha)
+        self.learning_rate_init = float(learning_rate_init)
+        self.max_iter = int(max_iter)
+        self.batch_size = int(batch_size)
+        self.tol = float(tol)
+        self.random_state = None if random_state is None else int(random_state)
+
+    @staticmethod
+    def _validate_hyperparameters(
+        *,
+        hidden_layer_sizes: object,
+        activation: object,
+        alpha: object,
+        learning_rate_init: object,
+        max_iter: object,
+        batch_size: object,
+        tol: object,
+        random_state: object,
+    ) -> list[int]:
+        """Validate constructor and fit-time MLP hyperparameters."""
         if (
             isinstance(hidden_layer_sizes, (str, bytes))
             or not isinstance(hidden_layer_sizes, Sequence)
@@ -118,20 +155,7 @@ class _MLPBase(_StudentEstimatorBase):
             or not isinstance(random_state, (int, np.integer))
         ):
             raise ValueError("random_state must be None or an integer")
-
-        self.hidden_layer_sizes = (
-            hidden_layer_sizes
-            if isinstance(hidden_layer_sizes, tuple)
-            and all(type(w) is int for w in hidden_layer_sizes)
-            else tuple(parsed_layers)
-        )
-        self.activation = activation
-        self.alpha = float(alpha)
-        self.learning_rate_init = float(learning_rate_init)
-        self.max_iter = int(max_iter)
-        self.batch_size = int(batch_size)
-        self.tol = float(tol)
-        self.random_state = None if random_state is None else int(random_state)
+        return parsed_layers
 
     def _init_weights(
         self,
@@ -207,8 +231,8 @@ class MLPClassifier(_StudentClassifierMixin, _MLPBase):
     Trains a dense network :math:`z^\\ell = a^{\\ell-1} W^\\ell + b^\\ell`,
     :math:`a^\\ell = \\phi(z^\\ell)` minimizing binary sigmoid or multiclass
     softmax cross-entropy loss with L2 regularization :math:`\\frac{\\alpha}{2n}
-    \\sum_\\ell \\lVert W^\\ell \\rVert_F^2` via mini-batch gradient descent
-    (CMOR 438 Chapter 13c).
+    \\sum_\\ell \\lVert W^\\ell \\rVert_F^2` via mini-batch gradient descent with
+    heavy-ball momentum (``0.9``) (CMOR 438 Chapter 13c).
 
     Parameters
     ----------
@@ -310,7 +334,17 @@ class MLPClassifier(_StudentClassifierMixin, _MLPBase):
         return data_loss + l2_loss, grad_w, grad_b
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
-        """Fit the MLP classifier using mini-batch gradient descent."""
+        """Fit the MLP classifier using mini-batch gradient descent (momentum 0.9)."""
+        self._validate_hyperparameters(
+            hidden_layer_sizes=self.hidden_layer_sizes,
+            activation=self.activation,
+            alpha=self.alpha,
+            learning_rate_init=self.learning_rate_init,
+            max_iter=self.max_iter,
+            batch_size=self.batch_size,
+            tol=self.tol,
+            random_state=self.random_state,
+        )
         array = self._validate_features(features)
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
@@ -406,8 +440,8 @@ class MLPRegressor(_StudentRegressorMixin, _MLPBase):
     Trains a dense network with linear output layer minimizing regularized half
     mean squared error
     :math:`\\frac{1}{2n}\\sum_{i=1}^{n}(\\hat{y}_i - y_i)^2 + \\frac{\\alpha}{2n}
-    \\sum_\\ell \\lVert W^\\ell \\rVert_F^2` via mini-batch gradient descent
-    (CMOR 438 Chapter 13c).
+    \\sum_\\ell \\lVert W^\\ell \\rVert_F^2` via mini-batch gradient descent with
+    heavy-ball momentum (``0.9``) (CMOR 438 Chapter 13c).
 
     Parameters
     ----------
@@ -488,7 +522,17 @@ class MLPRegressor(_StudentRegressorMixin, _MLPBase):
         return data_loss + l2_loss, grad_w, grad_b
 
     def fit(self, features: ArrayLike, targets: ArrayLike) -> Self:
-        """Fit the MLP regressor using mini-batch gradient descent."""
+        """Fit the MLP regressor using mini-batch gradient descent (momentum 0.9)."""
+        self._validate_hyperparameters(
+            hidden_layer_sizes=self.hidden_layer_sizes,
+            activation=self.activation,
+            alpha=self.alpha,
+            learning_rate_init=self.learning_rate_init,
+            max_iter=self.max_iter,
+            batch_size=self.batch_size,
+            tol=self.tol,
+            random_state=self.random_state,
+        )
         array = self._validate_features(features)
         y = np.asarray(targets, dtype=float)
         if y.ndim != 1 or y.shape[0] != array.shape[0]:

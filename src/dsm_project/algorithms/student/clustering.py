@@ -393,7 +393,29 @@ class DBSCAN(_StudentClustererMixin):
         min_samples: int = 5,
         metric: Literal["euclidean", "manhattan"] = "euclidean",
     ) -> None:
-        if isinstance(eps, bool) or not np.isfinite(eps) or eps <= 0.0:
+        self._validate_hyperparameters(
+            eps=eps,
+            min_samples=min_samples,
+            metric=metric,
+        )
+        self.eps = float(eps)
+        self.min_samples = int(min_samples)
+        self.metric = metric
+
+    @staticmethod
+    def _validate_hyperparameters(
+        *,
+        eps: object,
+        min_samples: object,
+        metric: object,
+    ) -> None:
+        """Validate constructor and fit-time DBSCAN hyperparameters."""
+        if (
+            isinstance(eps, bool)
+            or not isinstance(eps, (int, float, np.number))
+            or not np.isfinite(eps)
+            or eps <= 0.0
+        ):
             raise ValueError("eps must be finite and > 0.0")
         if (
             isinstance(min_samples, bool)
@@ -403,10 +425,6 @@ class DBSCAN(_StudentClustererMixin):
             raise ValueError("min_samples must be an integer >= 1")
         if metric not in ("euclidean", "manhattan"):
             raise ValueError("metric must be 'euclidean' or 'manhattan'")
-
-        self.eps = float(eps)
-        self.min_samples = int(min_samples)
-        self.metric = metric
 
     def _pairwise_distances(self, x: NDArray[np.float64]) -> NDArray[np.float64]:
         """Compute exact ``(n, n)`` pairwise distance matrix under ``metric``."""
@@ -418,6 +436,11 @@ class DBSCAN(_StudentClustererMixin):
     def fit(self, features: ArrayLike, targets: ArrayLike | None = None) -> Self:
         """Identify core samples and expand density-reachable clusters."""
         del targets
+        self._validate_hyperparameters(
+            eps=self.eps,
+            min_samples=self.min_samples,
+            metric=self.metric,
+        )
         x = self._validate_features(features)
         n_samples, n_features = x.shape
 

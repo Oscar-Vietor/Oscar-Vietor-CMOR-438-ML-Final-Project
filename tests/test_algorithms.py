@@ -67,6 +67,7 @@ def test_student_registry_exposes_only_explicit_implementations() -> None:
         "kmeans",
         "knn_classifier",
         "knn_regressor",
+        "linear_svm",
         "logistic_regression",
         "mlp_classifier",
         "mlp_regressor",

@@ -16,6 +16,7 @@ from dsm_project.algorithms.student.logistic import LogisticClassifier
 from dsm_project.algorithms.student.neighbors import KNNClassifier, KNNRegressor
 from dsm_project.algorithms.student.neural_networks import MLPClassifier, MLPRegressor
 from dsm_project.algorithms.student.ridge import RidgeRegressor
+from dsm_project.algorithms.student.svm import LinearSVM
 from dsm_project.algorithms.student.trees import (
     DecisionTreeClassifier,
     DecisionTreeRegressor,
@@ -30,6 +31,7 @@ __all__ = [
     "KMeans",
     "KNNClassifier",
     "KNNRegressor",
+    "LinearSVM",
     "LogisticClassifier",
     "MLPClassifier",
     "MLPRegressor",
