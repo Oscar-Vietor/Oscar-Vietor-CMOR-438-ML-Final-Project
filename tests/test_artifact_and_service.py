@@ -80,7 +80,7 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
     assert "SYNTHETIC FIXTURE" in ui_resp.text
     assert "renderErrorSummary" in ui_resp.text
     health = health_resp.json()
-    assert client.app.version == "1.0.2"
+    assert client.app.version == "1.0.3"
     assert health["status"] == "ok"
     assert health["model"] == "ridge_regression"
     assert health["schema_version"] == 1

@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from dsm_project import __version__
 from dsm_project.artifacts import (
     StudentArtifactBundle,
     load_artifact_bundle,
@@ -135,7 +136,7 @@ def create_app(
     provenance = dict(metadata.get("data_provenance", metadata.get("dataset", {})))
     is_offline_fixture = bool(provenance.get("is_offline_fixture", False))
 
-    app = FastAPI(title="DSM Final Project API", version="1.0.2")
+    app = FastAPI(title="DSM Final Project API", version=__version__)
     app.state.bundle = bundle
     app.state.is_student_bundle = is_student
     audit_logger = (
