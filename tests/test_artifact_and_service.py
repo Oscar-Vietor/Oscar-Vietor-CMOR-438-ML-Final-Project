@@ -86,10 +86,8 @@ def test_student_service_health_model_and_predict_parity(tmp_path: Path) -> None
     assert health["schema_version"] == 1
     assert health["n_features"] == 6
     assert health["q75_threshold"] == pytest.approx(bundle.manifest["q75_threshold"])
-    assert (
-        health["is_offline_fixture"]
-        == (bundle.manifest["data_provenance"]["is_offline_fixture"])
-    )
+    assert bundle.manifest["data_provenance"]["is_offline_fixture"] is True
+    assert health["is_offline_fixture"] is True
 
     model_resp = client.get("/model")
     assert model_resp.status_code == 200
@@ -204,3 +202,47 @@ def test_save_bundle_refuses_student_manifest_directory(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="manifest.json"):
         save_bundle(result, dataset, config, saved_dir)
     assert not (saved_dir / "model.joblib").exists()
+
+
+def test_student_bundle_non_fixture_path_sets_offline_fixture_false(
+    tmp_path: Path,
+) -> None:
+    custom_csv = tmp_path / "custom_bibb.csv"
+    custom_csv.write_bytes(FIXTURE_CSV.read_bytes())
+    bundle, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "custom_bundle",
+        data_path=custom_csv,
+    )
+    assert bundle.manifest["data_provenance"]["is_offline_fixture"] is False
+    client = TestClient(create_app(saved_dir))
+    assert client.get("/health").json()["is_offline_fixture"] is False
+
+
+def test_student_classification_service_preserves_risk_flags(tmp_path: Path) -> None:
+    import pandas as pd
+
+    bundle, saved_dir = build_and_save_student_artifact(
+        output_dir=tmp_path / "cls_bundle",
+        model_name="logistic_regression",
+        data_path=FIXTURE_CSV,
+    )
+    assert bundle.manifest["task_name"] == "classification"
+    client = TestClient(create_app(saved_dir))
+
+    fixture_rows = pd.read_csv(FIXTURE_CSV)[
+        list(PRE_OUTCOME_FEATURE_COLUMNS)
+    ].values.tolist()
+    direct = predict_from_bundle(bundle, fixture_rows)
+    assert 1 in direct["high_dissolution_risk"]
+
+    resp = client.post("/predict", json={"rows": fixture_rows})
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["high_dissolution_risk"] == direct["high_dissolution_risk"]
+    assert 1 in payload["high_dissolution_risk"]
+    assert np.allclose(
+        payload["predicted_dissolution_rate_pct"],
+        direct["predicted_dissolution_rate_pct"],
+        rtol=0.0,
+        atol=1e-12,
+    )
