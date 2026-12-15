@@ -49,6 +49,7 @@ def main() -> None:
         health = student_client.get("/health").json()
         assert health["model"] == "ridge_regression"
         assert health["n_features"] == len(PRE_OUTCOME_FEATURE_COLUMNS)
+        assert health["is_offline_fixture"] is True
 
         sample_rows = (
             pd.read_csv(fixture_csv)[list(PRE_OUTCOME_FEATURE_COLUMNS)]

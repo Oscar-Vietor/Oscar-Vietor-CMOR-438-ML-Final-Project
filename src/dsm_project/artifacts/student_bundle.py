@@ -509,12 +509,26 @@ def predict_from_bundle(
     }
 
 
+def _is_fixture_path(path: Path) -> bool:
+    """Return ``True`` when ``path`` resolves inside ``data/fixtures/``."""
+    resolved = path.resolve()
+    fixtures_root = DEFAULT_FIXTURE_BIBB_PATH.parent.resolve()
+    if resolved.is_relative_to(fixtures_root):
+        return True
+    parts = [part.lower() for part in resolved.parts]
+    return any(
+        parts[idx] == "data" and parts[idx + 1] == "fixtures"
+        for idx in range(len(parts) - 1)
+    )
+
+
 def build_and_save_student_artifact(
     *,
     output_dir: str | Path = Path("artifacts/student-bibb-ridge"),
     model_name: str = "ridge_regression",
     hyperparameters: Mapping[str, Any] | None = None,
     data_path: str | Path | None = None,
+    is_offline_fixture: bool | None = None,
     test_fraction: float = 0.25,
     random_state: int = 438,
 ) -> tuple[StudentArtifactBundle, Path]:
@@ -535,6 +549,10 @@ def build_and_save_student_artifact(
         Defaults to ``{"alpha": 56.23}`` when ``model_name == "ridge_regression"``.
     data_path
         Optional explicit CSV path overriding local/fixture auto-detection.
+    is_offline_fixture
+        Optional explicit override for ``data_provenance["is_offline_fixture"]``.
+        When ``None``, paths resolving inside ``data/fixtures/`` automatically
+        record ``True``.
     test_fraction
         Grouped holdout occupation fraction.
     random_state
@@ -547,13 +565,21 @@ def build_and_save_student_artifact(
     """
     if data_path is not None:
         source_path = Path(data_path)
-        is_offline_fixture = False
+        resolved_fixture_flag = (
+            _is_fixture_path(source_path)
+            if is_offline_fixture is None
+            else bool(is_offline_fixture)
+        )
     elif DEFAULT_LOCAL_BIBB_PATH.is_file():
         source_path = DEFAULT_LOCAL_BIBB_PATH
-        is_offline_fixture = False
+        resolved_fixture_flag = (
+            False if is_offline_fixture is None else bool(is_offline_fixture)
+        )
     elif DEFAULT_FIXTURE_BIBB_PATH.is_file():
         source_path = DEFAULT_FIXTURE_BIBB_PATH
-        is_offline_fixture = True
+        resolved_fixture_flag = (
+            True if is_offline_fixture is None else bool(is_offline_fixture)
+        )
     else:
         raise FileNotFoundError(
             "Neither local BIBB modeling table nor CI fixture was found."
@@ -622,7 +648,7 @@ def build_and_save_student_artifact(
 
     data_provenance = {
         "source_path": source_path.as_posix(),
-        "is_offline_fixture": is_offline_fixture,
+        "is_offline_fixture": resolved_fixture_flag,
         "train_rows": int(len(train_df)),
         "test_rows": int(len(test_df)),
         "train_occupations": train_occs,

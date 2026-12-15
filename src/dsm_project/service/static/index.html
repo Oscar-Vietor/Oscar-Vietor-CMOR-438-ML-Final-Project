@@ -64,12 +64,12 @@
       <div class="meta" id="health">Loading model identity from <code>GET /health</code>...</div>
 
       <div class="grid">
-        <div><label for="f0">new_contracts_female_pct</label><input id="f0" type="number" step="0.1" value="33.8" /></div>
-        <div><label for="f1">new_contracts_foreign_pct</label><input id="f1" type="number" step="0.1" value="16.4" /></div>
-        <div><label for="f2">new_contracts_no_lower_sec_pct</label><input id="f2" type="number" step="0.1" value="3.0" /></div>
-        <div><label for="f3">new_contracts_lower_sec_pct</label><input id="f3" type="number" step="0.1" value="20.5" /></div>
-        <div><label for="f4">new_contracts_intermediate_sec_pct</label><input id="f4" type="number" step="0.1" value="43.4" /></div>
-        <div><label for="f5">new_contracts_upper_sec_pct</label><input id="f5" type="number" step="0.1" value="28.0" /></div>
+        <div><label for="f0">new_contracts_female_pct</label><input id="f0" type="number" min="0" max="100" step="0.1" value="33.8" /></div>
+        <div><label for="f1">new_contracts_foreign_pct</label><input id="f1" type="number" min="0" max="100" step="0.1" value="16.4" /></div>
+        <div><label for="f2">new_contracts_no_lower_sec_pct</label><input id="f2" type="number" min="0" max="100" step="0.1" value="3.0" /></div>
+        <div><label for="f3">new_contracts_lower_sec_pct</label><input id="f3" type="number" min="0" max="100" step="0.1" value="20.5" /></div>
+        <div><label for="f4">new_contracts_intermediate_sec_pct</label><input id="f4" type="number" min="0" max="100" step="0.1" value="43.4" /></div>
+        <div><label for="f5">new_contracts_upper_sec_pct</label><input id="f5" type="number" min="0" max="100" step="0.1" value="28.0" /></div>
       </div>
 
       <label for="rows">Batch JSON rows (6 pre-outcome BIBB features per row)</label>
@@ -102,6 +102,9 @@
         const healthEl = document.querySelector("#health");
         try {
           const resp = await fetch("/health");
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
           const data = await resp.json();
           const summary = `Active model: ${data.model} | schema v${data.schema_version} | features: ${data.n_features} | q75 threshold: ${data.q75_threshold !== null ? data.q75_threshold.toFixed(2) + "%" : "N/A"}`;
           const sourceBadge = el(

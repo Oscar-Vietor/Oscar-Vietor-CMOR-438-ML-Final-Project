@@ -225,14 +225,22 @@ def create_app(
         request_id = str(uuid4())
         if is_student:
             out = predict_from_bundle(bundle, frame)
-            rates = [
-                max(0.0, min(100.0, float(v)))
-                for v in out["predicted_dissolution_rate_pct"]
-            ]
-            risk_flags = [
-                int(r >= q75_threshold) if q75_threshold is not None else int(f)
-                for r, f in zip(rates, out["high_dissolution_risk"], strict=True)
-            ]
+            is_classification = bundle.manifest.get("task_name") == "classification"
+            if is_classification:
+                rates = [
+                    max(0.0, min(1.0, float(v)))
+                    for v in out["predicted_dissolution_rate_pct"]
+                ]
+                risk_flags = [int(f) for f in out["high_dissolution_risk"]]
+            else:
+                rates = [
+                    max(0.0, min(100.0, float(v)))
+                    for v in out["predicted_dissolution_rate_pct"]
+                ]
+                risk_flags = [
+                    int(r >= q75_threshold) if q75_threshold is not None else int(f)
+                    for r, f in zip(rates, out["high_dissolution_risk"], strict=True)
+                ]
             predictions: list[Any] = rates
         else:
             raw_preds = bundle.estimator.predict(frame).tolist()
