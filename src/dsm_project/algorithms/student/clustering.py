@@ -1,11 +1,12 @@
-"""Unsupervised K-Means clustering estimator in pure Python and NumPy.
+"""Unsupervised clustering estimators (``KMeans`` and ``DBSCAN``) in pure NumPy.
 
-This module provides :class:`KMeans`, a student-authored centroid-based
-partitioning estimator (with zero ``scikit-learn`` or external ML library
-imports) aligned with ``docs/PRODUCT_CONTRACT.md`` for unsupervised structure
-discovery on strictly non-total, non-leaking feature matrices (such as the 6
-pre-outcome entrant share features of ``bibb_dazubi_modeling_table.csv`` or
-standardized labor/apprenticeship ratios).
+This module provides :class:`KMeans` (centroid-based partitioning) and
+:class:`DBSCAN` (density-based spatial clustering with noise detection), both
+student-authored with zero ``scikit-learn`` or external ML library imports and
+aligned with ``docs/PRODUCT_CONTRACT.md`` for unsupervised structure discovery on
+strictly non-total, non-leaking feature matrices (such as the 6 pre-outcome
+entrant share features of ``bibb_dazubi_modeling_table.csv`` or standardized
+labor/apprenticeship ratios).
 """
 
 from __future__ import annotations
@@ -214,12 +215,14 @@ class KMeans(_StudentClustererMixin):
             if empty_clusters.size > 0:
                 point_errors = dists_sq[np.arange(x.shape[0]), labels].copy()
                 for empty_k in empty_clusters:
-                    farthest_idx = int(np.argmax(point_errors))
+                    eligible = counts[labels] > 1
+                    candidate_errors = np.where(eligible, point_errors, -np.inf)
+                    farthest_idx = int(np.argmax(candidate_errors))
                     old_k = int(labels[farthest_idx])
                     counts[old_k] -= 1
                     counts[empty_k] += 1
                     labels[farthest_idx] = empty_k
-                    point_errors[farthest_idx] = -1.0
+                    point_errors[farthest_idx] = -np.inf
 
             new_centers = np.empty_like(centers)
             for k in range(self.n_clusters):

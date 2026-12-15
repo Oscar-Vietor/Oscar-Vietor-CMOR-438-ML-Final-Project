@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Literal, Self
 
 import numpy as np
+import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 
 from dsm_project.algorithms.student._base import (
@@ -147,7 +148,7 @@ class KNNClassifier(_StudentClassifierMixin, _KNNBase):
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
             raise ValueError("targets must contain one label per observation")
-        if any(item is None for item in y_raw.tolist()):
+        if pd.isna(y_raw).any():
             raise ValueError("targets must not contain missing values")
         if np.issubdtype(y_raw.dtype, np.floating) and not np.isfinite(y_raw).all():
             raise ValueError("targets must not contain missing or non-finite values")
@@ -185,6 +186,8 @@ class KNNClassifier(_StudentClassifierMixin, _KNNBase):
         array = self._validate_features(features)
         if array.shape[1] != self.n_features_in_:
             raise ValueError("features have the wrong shape for this fitted model")
+        if self.n_neighbors > self.X_train_.shape[0]:
+            raise ValueError("n_neighbors cannot exceed the number of training samples")
 
         indices, weights = self._neighbor_indices_and_weights(array)
         neighbor_classes = self.y_train_[indices]
@@ -263,6 +266,8 @@ class KNNRegressor(_StudentRegressorMixin, _KNNBase):
         array = self._validate_features(features)
         if array.shape[1] != self.n_features_in_:
             raise ValueError("features have the wrong shape for this fitted model")
+        if self.n_neighbors > self.X_train_.shape[0]:
+            raise ValueError("n_neighbors cannot exceed the number of training samples")
 
         indices, weights = self._neighbor_indices_and_weights(array)
         neighbor_targets = self.y_train_[indices]

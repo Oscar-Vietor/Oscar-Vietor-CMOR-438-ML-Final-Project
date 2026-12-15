@@ -1,11 +1,12 @@
-"""CART classification tree estimator using axis-aligned impurity reduction.
+"""CART decision tree estimators (classification and regression) in pure NumPy.
 
-This module provides :class:`DecisionTreeClassifier`, a pure Python/NumPy
-student-authored interpretable recursive-partitioning classifier (with zero
-``scikit-learn`` or external ML library imports) for the
-``Decision trees (Primary interpretable)`` row of ``docs/PRODUCT_CONTRACT.md``
-(supporting multi-class and binary classification tasks without target leakage
-when evaluated inside grouped or temporal splits).
+This module provides :class:`DecisionTreeClassifier` and
+:class:`DecisionTreeRegressor`, pure Python/NumPy student-authored interpretable
+recursive-partitioning estimators (with zero ``scikit-learn`` or external ML
+library imports) for the ``Decision trees (Primary interpretable)`` row of
+``docs/PRODUCT_CONTRACT.md`` (supporting multi-class/binary classification and
+continuous regression tasks without target leakage when evaluated inside grouped
+or temporal splits).
 """
 
 from __future__ import annotations

@@ -117,8 +117,6 @@ def test_student_modules_have_no_sklearn_or_external_ml_imports() -> None:
 
 def test_student_estimators_reject_invalid_set_params() -> None:
     for name in registered_student_algorithms():
-        if name == "batch_linear_regression":
-            continue
         est = create_student_algorithm(name)
         with pytest.raises(ValueError, match="Invalid parameter"):
             est.set_params(not_a_real_hyperparameter=123)
@@ -127,17 +125,30 @@ def test_student_estimators_reject_invalid_set_params() -> None:
     y_reg = np.array([0.0, 1.0, 2.0, 3.0])
     y_cls = np.array([0, 1, 0, 1])
 
-    with pytest.raises(ValueError):
-        create_student_algorithm("ridge_regression").set_params(alpha=-1.0).fit(
-            x, y_reg
-        )
-    with pytest.raises(ValueError):
-        create_student_algorithm("logistic_regression").set_params(C=0.0).fit(x, y_cls)
-    with pytest.raises(ValueError):
-        create_student_algorithm("decision_tree_classifier").set_params(
-            min_samples_leaf=0
-        ).fit(x, y_cls)
-    with pytest.raises(ValueError):
-        create_student_algorithm("pca").set_params(n_components=0).fit(x)
-    with pytest.raises(ValueError):
-        create_student_algorithm("kmeans").set_params(n_clusters=0).fit(x)
+    invalid_cases: dict[str, tuple[dict[str, object], np.ndarray | None]] = {
+        "dbscan": ({"eps": "bad"}, None),
+        "decision_tree_classifier": ({"min_samples_leaf": 0}, y_cls),
+        "decision_tree_regressor": ({"min_samples_split": 1}, y_reg),
+        "gradient_boosting_classifier": ({"learning_rate": "bad"}, y_cls),
+        "gradient_boosting_regressor": ({"subsample": "bad"}, y_reg),
+        "kmeans": ({"n_clusters": 0}, None),
+        "knn_classifier": ({"n_neighbors": 0}, y_cls),
+        "knn_regressor": ({"weights": "bad"}, y_reg),
+        "linear_svm": ({"C": "bad"}, y_cls),
+        "logistic_regression": ({"C": 0.0}, y_cls),
+        "mlp_classifier": ({"alpha": "bad"}, y_cls),
+        "mlp_regressor": ({"tol": "bad"}, y_reg),
+        "pca": ({"n_components": 0}, None),
+        "random_forest_classifier": ({"n_estimators": 0}, y_cls),
+        "random_forest_regressor": ({"max_depth": 0}, y_reg),
+        "ridge_regression": ({"alpha": -1.0}, y_reg),
+    }
+    assert set(invalid_cases) == set(registered_student_algorithms())
+
+    for name, (bad_params, target) in invalid_cases.items():
+        est = create_student_algorithm(name).set_params(**bad_params)
+        with pytest.raises(ValueError):
+            if target is None:
+                est.fit(x)
+            else:
+                est.fit(x, target)

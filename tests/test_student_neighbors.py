@@ -80,10 +80,22 @@ def test_knn_rejects_invalid_params_shapes_and_unfitted() -> None:
         KNNRegressor(n_neighbors=1).fit([[0.0], [1.0]], [0.0, np.nan])
     with pytest.raises(ValueError, match="missing"):
         KNNClassifier(n_neighbors=1).fit([[0.0], [1.0]], [0, None])
+    with pytest.raises(ValueError, match="missing"):
+        KNNClassifier(n_neighbors=1).fit(
+            [[0.0], [1.0]], np.array([0, np.nan], dtype=object)
+        )
 
     fitted = KNNClassifier(n_neighbors=1).fit([[0.0, 1.0], [2.0, 3.0]], ["a", "b"])
     with pytest.raises(ValueError, match="wrong shape"):
         fitted.predict([[0.0, 1.0, 2.0]])
+    fitted.set_params(n_neighbors=10)
+    with pytest.raises(ValueError, match="exceed"):
+        fitted.predict_proba([[0.0, 1.0]])
+
+    fitted_reg = KNNRegressor(n_neighbors=1).fit([[0.0], [1.0]], [0.0, 1.0])
+    fitted_reg.set_params(n_neighbors=5)
+    with pytest.raises(ValueError, match="exceed"):
+        fitted_reg.predict([[0.5]])
 
 
 @pytest.mark.parametrize("weights", ["uniform", "distance"])

@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import Literal, Self
 
 import numpy as np
+import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 
 from dsm_project.algorithms.student._base import (
@@ -128,12 +129,18 @@ class _MLPBase(_StudentEstimatorBase):
 
         if activation not in ("relu", "tanh", "logistic"):
             raise ValueError("activation must be 'relu', 'tanh', or 'logistic'")
-        if isinstance(alpha, bool) or not np.isfinite(alpha) or alpha < 0.0:
+        if (
+            isinstance(alpha, bool)
+            or not isinstance(alpha, (int, float, np.number))
+            or not np.isfinite(float(alpha))
+            or float(alpha) < 0.0
+        ):
             raise ValueError("alpha must be finite and >= 0.0")
         if (
             isinstance(learning_rate_init, bool)
-            or not np.isfinite(learning_rate_init)
-            or learning_rate_init <= 0.0
+            or not isinstance(learning_rate_init, (int, float, np.number))
+            or not np.isfinite(float(learning_rate_init))
+            or float(learning_rate_init) <= 0.0
         ):
             raise ValueError("learning_rate_init must be finite and > 0.0")
         if (
@@ -148,7 +155,12 @@ class _MLPBase(_StudentEstimatorBase):
             or int(batch_size) < 1
         ):
             raise ValueError("batch_size must be a positive integer")
-        if isinstance(tol, bool) or not np.isfinite(tol) or tol < 0.0:
+        if (
+            isinstance(tol, bool)
+            or not isinstance(tol, (int, float, np.number))
+            or not np.isfinite(float(tol))
+            or float(tol) < 0.0
+        ):
             raise ValueError("tol must be finite and >= 0.0")
         if random_state is not None and (
             isinstance(random_state, bool)
@@ -205,17 +217,19 @@ class _MLPBase(_StudentEstimatorBase):
         preactivations: list[NDArray[np.float64]],
         coefs: list[NDArray[np.float64]],
         n_samples: int,
+        n_total: int | None = None,
     ) -> tuple[list[NDArray[np.float64]], list[NDArray[np.float64]]]:
         """Backpropagate ``delta_out = dL/dz_out`` to all weights and biases."""
         n_layers = len(coefs)
+        reg_denom = n_samples if n_total is None else n_total
         grad_w: list[NDArray[np.float64]] = [np.empty(0)] * n_layers
         grad_b: list[NDArray[np.float64]] = [np.empty(0)] * n_layers
 
         delta = delta_out
         for idx in range(n_layers - 1, -1, -1):
-            grad_w[idx] = (
-                activations[idx].T @ delta + self.alpha * coefs[idx]
-            ) / n_samples
+            grad_w[idx] = (activations[idx].T @ delta) / n_samples + (
+                self.alpha / reg_denom
+            ) * coefs[idx]
             grad_b[idx] = np.sum(delta, axis=0) / n_samples
             if idx > 0:
                 d_act = _activate_grad(
@@ -302,34 +316,36 @@ class MLPClassifier(_StudentClassifierMixin, _MLPBase):
         n_classes: int,
         coefs: list[NDArray[np.float64]],
         intercepts: list[NDArray[np.float64]],
+        n_total: int | None = None,
     ) -> tuple[float, list[NDArray[np.float64]], list[NDArray[np.float64]]]:
         """Compute regularized cross-entropy loss and exact gradients."""
         n_samples = features.shape[0]
+        reg_denom = n_samples if n_total is None else n_total
         activations, preactivations = self._forward(features, coefs, intercepts)
         logits = activations[-1]
 
         if n_classes == 2:
-            probs = _sigmoid(logits[:, 0])
+            z = logits[:, 0]
+            probs = _sigmoid(z)
             y_bin = y_encoded.astype(float)
-            eps = 1e-12
-            p_clip = np.clip(probs, eps, 1.0 - eps)
-            data_loss = -float(
-                np.mean(y_bin * np.log(p_clip) + (1.0 - y_bin) * np.log(1.0 - p_clip))
+            data_loss = float(
+                np.mean(np.maximum(z, 0.0) - z * y_bin + np.log1p(np.exp(-np.abs(z))))
             )
             delta_out = (probs - y_bin)[:, None]
         else:
             probs = _softmax(logits)
             one_hot = np.zeros((n_samples, n_classes), dtype=float)
             one_hot[np.arange(n_samples), y_encoded] = 1.0
-            p_clip = np.clip(probs, 1e-12, 1.0)
-            data_loss = -float(np.sum(one_hot * np.log(p_clip)) / n_samples)
+            shifted = logits - np.max(logits, axis=1, keepdims=True)
+            log_probs = shifted - np.log(np.sum(np.exp(shifted), axis=1, keepdims=True))
+            data_loss = -float(np.mean(log_probs[np.arange(n_samples), y_encoded]))
             delta_out = probs - one_hot
 
         l2_loss = (
-            0.5 * self.alpha * sum(float(np.sum(w * w)) for w in coefs) / n_samples
+            0.5 * self.alpha * sum(float(np.sum(w * w)) for w in coefs) / reg_denom
         )
         grad_w, grad_b = self._backprop_from_output_delta(
-            delta_out, activations, preactivations, coefs, n_samples
+            delta_out, activations, preactivations, coefs, n_samples, n_total=reg_denom
         )
         return data_loss + l2_loss, grad_w, grad_b
 
@@ -349,7 +365,7 @@ class MLPClassifier(_StudentClassifierMixin, _MLPBase):
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
             raise ValueError("targets must contain one label per observation")
-        if any(item is None for item in y_raw.tolist()):
+        if pd.isna(y_raw).any():
             raise ValueError("targets must not contain missing values")
         if np.issubdtype(y_raw.dtype, np.floating) and not np.isfinite(y_raw).all():
             raise ValueError("targets must not contain missing or non-finite values")
@@ -378,7 +394,12 @@ class MLPClassifier(_StudentClassifierMixin, _MLPBase):
             for start in range(0, n_samples, eff_batch):
                 idx = perm[start : start + eff_batch]
                 _, grad_w, grad_b = self._loss_and_grads(
-                    array[idx], y_int[idx], n_classes, coefs, intercepts
+                    array[idx],
+                    y_int[idx],
+                    n_classes,
+                    coefs,
+                    intercepts,
+                    n_total=n_samples,
                 )
                 for layer_idx in range(len(coefs)):
                     vel_w[layer_idx] = 0.9 * vel_w[layer_idx] - (
@@ -506,18 +527,25 @@ class MLPRegressor(_StudentRegressorMixin, _MLPBase):
         targets: NDArray[np.float64],
         coefs: list[NDArray[np.float64]],
         intercepts: list[NDArray[np.float64]],
+        n_total: int | None = None,
     ) -> tuple[float, list[NDArray[np.float64]], list[NDArray[np.float64]]]:
         """Compute regularized half-MSE loss and exact gradients."""
         n_samples = features.shape[0]
+        reg_denom = n_samples if n_total is None else n_total
         activations, preactivations = self._forward(features, coefs, intercepts)
         preds = activations[-1][:, 0]
         diff = preds - targets
         data_loss = 0.5 * float(np.mean(diff * diff))
         l2_loss = (
-            0.5 * self.alpha * sum(float(np.sum(w * w)) for w in coefs) / n_samples
+            0.5 * self.alpha * sum(float(np.sum(w * w)) for w in coefs) / reg_denom
         )
         grad_w, grad_b = self._backprop_from_output_delta(
-            diff[:, None], activations, preactivations, coefs, n_samples
+            diff[:, None],
+            activations,
+            preactivations,
+            coefs,
+            n_samples,
+            n_total=reg_denom,
         )
         return data_loss + l2_loss, grad_w, grad_b
 
@@ -557,7 +585,7 @@ class MLPRegressor(_StudentRegressorMixin, _MLPBase):
             for start in range(0, n_samples, eff_batch):
                 idx = perm[start : start + eff_batch]
                 _, grad_w, grad_b = self._loss_and_grads(
-                    array[idx], y[idx], coefs, intercepts
+                    array[idx], y[idx], coefs, intercepts, n_total=n_samples
                 )
                 for layer_idx in range(len(coefs)):
                     vel_w[layer_idx] = 0.9 * vel_w[layer_idx] - (

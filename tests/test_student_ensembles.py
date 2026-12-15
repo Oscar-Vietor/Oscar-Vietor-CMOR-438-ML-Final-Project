@@ -108,8 +108,12 @@ def test_ensembles_reject_invalid_params_shapes_and_unfitted() -> None:
         RandomForestClassifier(n_estimators=0)
     with pytest.raises(ValueError, match="learning_rate"):
         GradientBoostingRegressor(learning_rate=0.0)
+    with pytest.raises(ValueError, match="learning_rate"):
+        GradientBoostingRegressor(learning_rate="bad")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="subsample"):
         GradientBoostingClassifier(subsample=1.5)
+    with pytest.raises(ValueError, match="subsample"):
+        GradientBoostingClassifier(subsample="bad")  # type: ignore[arg-type]
 
     for est in (
         RandomForestClassifier(),
@@ -122,9 +126,40 @@ def test_ensembles_reject_invalid_params_shapes_and_unfitted() -> None:
     for clf in (RandomForestClassifier(), GradientBoostingClassifier()):
         with pytest.raises(RuntimeError, match="fit must be called"):
             clf.predict_proba([[1.0, 2.0]])
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        GradientBoostingRegressor().staged_predict([[1.0, 2.0]])
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        GradientBoostingClassifier().staged_predict([[1.0, 2.0]])
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        GradientBoostingClassifier().staged_predict_proba([[1.0, 2.0]])
 
     with pytest.raises(ValueError, match="two classes"):
         GradientBoostingClassifier(n_estimators=5).fit([[0.0], [1.0], [2.0]], [0, 1, 2])
+    with pytest.raises(ValueError, match="two classes"):
+        GradientBoostingClassifier(n_estimators=5).fit([[0.0], [1.0]], [1, 1])
+    with pytest.raises(ValueError, match="missing"):
+        RandomForestClassifier(n_estimators=3).fit(
+            [[0.0], [1.0]], np.array([0, np.nan], dtype=object)
+        )
+    with pytest.raises(ValueError, match="missing"):
+        GradientBoostingClassifier(n_estimators=3).fit(
+            [[0.0], [1.0]], np.array([0, np.nan], dtype=object)
+        )
+    for bad_x in ([1.0, 2.0], [[0.0, np.nan], [1.0, 2.0]]):
+        with pytest.raises(ValueError):
+            RandomForestRegressor(n_estimators=3).fit(bad_x, [0.0, 1.0])
+        with pytest.raises(ValueError):
+            GradientBoostingRegressor(n_estimators=3).fit(bad_x, [0.0, 1.0])
+
+    # Constant target regression works deterministically without NaNs.
+    const_rf = RandomForestRegressor(n_estimators=5, random_state=42).fit(
+        [[0.0], [1.0], [2.0], [3.0]], [7.0, 7.0, 7.0, 7.0]
+    )
+    np.testing.assert_allclose(const_rf.predict([[1.5]]), [7.0])
+    const_gb = GradientBoostingRegressor(n_estimators=5, random_state=42).fit(
+        [[0.0], [1.0], [2.0], [3.0]], [7.0, 7.0, 7.0, 7.0]
+    )
+    np.testing.assert_allclose(const_gb.predict([[1.5]]), [7.0])
 
     fitted = RandomForestRegressor(n_estimators=5, random_state=42).fit(
         [[0.0, 1.0], [2.0, 3.0]], [1.0, 2.0]
@@ -174,7 +209,7 @@ def test_ensembles_agree_with_sklearn_on_synthetic_benchmarks() -> None:
         xr_tr, yr_tr
     )
     assert rf_rgr.score(xr_te, yr_te) >= 0.65
-    assert abs(rf_rgr.score(xr_te, yr_te) - sk_rf_rgr.score(xr_te, yr_te)) <= 0.20
+    assert abs(rf_rgr.score(xr_te, yr_te) - sk_rf_rgr.score(xr_te, yr_te)) <= 0.12
 
     gb_rgr = GradientBoostingRegressor(
         n_estimators=40, learning_rate=0.1, max_depth=2, random_state=438
@@ -226,3 +261,25 @@ def test_random_forest_oob_and_gradient_boosting_staged_outputs() -> None:
     assert float(np.mean((y_reg - staged_preds[-1]) ** 2)) < float(
         np.mean((y_reg - staged_preds[0]) ** 2)
     )
+
+    # Stochastic subsampling (< 1.0) runs cleanly and preserves determinism.
+    gbr_sub = GradientBoostingRegressor(
+        n_estimators=15, learning_rate=0.1, max_depth=2, subsample=0.7, random_state=42
+    ).fit(x_reg, y_reg)
+    gbr_sub2 = GradientBoostingRegressor(
+        n_estimators=15, learning_rate=0.1, max_depth=2, subsample=0.7, random_state=42
+    ).fit(x_reg, y_reg)
+    np.testing.assert_allclose(gbr_sub.predict(x_reg), gbr_sub2.predict(x_reg))
+
+    gbc_sub = GradientBoostingClassifier(
+        n_estimators=15, learning_rate=0.1, max_depth=2, subsample=0.7, random_state=42
+    ).fit(x_cls, y_cls)
+    assert gbc_sub.predict_proba(x_cls).shape == (120, 2)
+
+    # Refitting with oob_score=False clears stale oob_*_ attributes.
+    rf_cls.set_params(oob_score=False).fit(x_cls, y_cls)
+    assert not hasattr(rf_cls, "oob_score_")
+    assert not hasattr(rf_cls, "oob_decision_function_")
+    rf_reg.set_params(oob_score=False).fit(x_reg, y_reg)
+    assert not hasattr(rf_reg, "oob_score_")
+    assert not hasattr(rf_reg, "oob_prediction_")
