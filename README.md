@@ -56,10 +56,10 @@ Run all lint, formatting, and test gates from the repository root using `uv run`
 
 ```bash
 # Ruff lint check
-uv run ruff check src tests scripts
+uv run ruff check src tests scripts notebooks
 
 # Ruff formatting check
-uv run ruff format --check src tests scripts
+uv run ruff format --check src tests scripts notebooks
 
 # Full test suite (unit, contract, API, and clean-kernel notebook execution)
 uv run pytest -q
@@ -78,10 +78,14 @@ uv run python scripts/smoke_test.py
 
 1. Open the **repository root folder** in VS Code (not an individual `.ipynb` file alone) so relative paths resolve from the project root.
 2. Open any notebook under `notebooks/` and select the **`DSM Project`** (`dsm-project`) Jupyter kernel installed by `scripts/setup_project.py`.
-3. Run all cells top-to-bottom (**Restart & Run All**), or execute from the command line:
+3. Run all cells top-to-bottom (**Restart & Run All**), or execute from the command line without modifying tracked cleared-output notebooks (`tests/test_notebooks.py`) or execute an in-place notebook run via `nbclient`:
 
 ```bash
-uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01-bibb-dissolution-rate-regression.ipynb
+# Clean-kernel verification across all 17 notebooks (leaves tracked .ipynb outputs cleared)
+uv run pytest tests/test_notebooks.py -v
+
+# Execute a single notebook via nbclient (remember to clear outputs before committing)
+uv run jupyter execute --kernel_name=dsm-project --inplace notebooks/01-bibb-dissolution-rate-regression.ipynb
 ```
 
 **Offline CI & `data/fixtures/` fallback:** Full raw and finalized datasets (`data/raw/`, `data/finalized/`, `data/local/`) are git-ignored. When local finalized tables are absent (such as in a fresh clone or CI), case-study notebooks are designed to fall back automatically to the committed structural fixtures under `data/fixtures/` (`bibb_dazubi_sample.csv`, `us_unions_sample/lu_observations_sample.csv`, `us_apprenticeship_sample/us_apprenticeship_state_panel_sample.csv`) so every notebook executes cleanly from a fresh kernel.

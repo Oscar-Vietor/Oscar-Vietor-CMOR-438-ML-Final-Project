@@ -14,13 +14,14 @@ All large upstream downloads, cleaned tables, and derived modeling views stay **
 ## Committed Structural CI Fixtures (`data/fixtures/`)
 
 - `data/fixtures/bls_lu_sample/` — Minimal synthetic BLS `lu` series/observation sample for offline parser and status-flag unit tests (`tests/test_bls_lu.py`).
-- `data/fixtures/bibb_dazubi_sample.csv` — Constructed BIBB DAZUBI `2025` state-occupation modeling-view sample for offline notebook and CI validation (PR `#37`).
-- `data/fixtures/us_unions_sample/lu_observations_sample.csv` — Constructed BLS `lu` state-level union density sample for offline Notebook 03 CI execution (PR `#37`).
-- `data/fixtures/us_apprenticeship_sample/us_apprenticeship_state_panel_sample.csv` — Constructed U.S. DOL Apprenticeship `FY 2014–2021` state-panel sample for offline Notebook 03 CI execution (PR `#37`).
+- `data/fixtures/bibb_modeling_sample/` — Minimal synthetic BIBB DAZUBI state-occupation sample (`bibb_dazubi_states_sample.csv` + `provenance.json`) for offline modeling-view unit tests (`tests/test_bibb_modeling.py`).
+- `data/fixtures/bibb_dazubi_sample.csv` — Constructed BIBB DAZUBI `2025` state-occupation modeling-view sample for offline Notebooks 01, 02, 04, and 05 and CI validation (PR `#37`).
+- `data/fixtures/us_unions_sample/lu_observations_sample.csv` — Constructed BLS `lu` state-level union density sample for offline Notebooks 03 and 06 CI execution (PR `#37`).
+- `data/fixtures/us_apprenticeship_sample/us_apprenticeship_state_panel_sample.csv` — Constructed U.S. DOL Apprenticeship `FY 2014–2021` state-panel sample for offline Notebooks 03 and 06 CI execution (PR `#37`).
 
 ## Exact Rebuild Commands
 
-Run from the repository root to re-download raw sources and rebuild `data/finalized/` locally:
+Run from the repository root to re-download raw sources and rebuild `data/finalized/` and `data/local/` locally:
 
 ```bash
 # 1. U.S. BLS CPS Union Affiliation (lu.*)
@@ -38,6 +39,9 @@ uv run python scripts/build_destatis_21211_clean.py
 # 4. U.S. DOL Registered Apprenticeship & OA Grantee Report
 uv run python scripts/pull_us_apprenticeship.py
 uv run python scripts/build_us_apprenticeship_clean.py
+
+# 5. Build BIBB DAZUBI non-leaking modeling table (data/local/bibb_dazubi_modeling_table.csv)
+uv run python scripts/build_bibb_modeling_table.py
 ```
 
 See [`docs/DATASET_CARD.md`](../docs/DATASET_CARD.md) for full provenance, licensing, suppression rules, and SHA-256 verification.
