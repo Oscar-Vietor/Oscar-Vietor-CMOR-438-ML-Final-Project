@@ -159,6 +159,29 @@ def test_kmeans_reproducibility_pipeline_and_duplicate_points() -> None:
     assert dup_fit.inertia_ == pytest.approx(0.0, abs=1e-12)
 
 
+def test_kmeans_empty_cluster_reassignment_never_steals_singleton(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Construct points where initial centroids leave cluster 2 empty and the
+    # globally farthest point belongs to singleton cluster 1 at (100, 0).
+    # Without the singleton-donor guard, stealing (100, 0) empties cluster 1.
+    x = np.array([[0.0, 0.0], [0.1, 0.0], [0.2, 0.0], [100.0, 0.0]])
+    forced_centers = np.array([[0.1, 0.0], [90.0, 0.0], [500.0, 0.0]])
+    monkeypatch.setattr(
+        KMeans,
+        "_kmeans_plus_plus_init",
+        staticmethod(lambda *_args: forced_centers.copy()),
+    )
+    import warnings
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = KMeans(n_clusters=3, n_init=1, max_iter=10, random_state=42).fit(x)
+    assert not any(issubclass(w.category, RuntimeWarning) for w in caught)
+    assert np.isfinite(model.cluster_centers_).all()
+    assert np.isfinite(model.inertia_)
+
+
 def test_kmeans_matches_sklearn_reference_on_standardized_share_features() -> None:
     # Simulate 6 standardized pre-outcome share-style features with 3 regimes.
     # Student KMeans uses NumPy default_rng k-means++ seeding and raw squared
@@ -228,6 +251,16 @@ def test_dbscan_analytic_core_border_noise_and_validation() -> None:
         DBSCAN(metric="cosine")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="finite"):
         DBSCAN().fit([[0.0, np.nan], [1.0, 2.0]])
+    with pytest.raises(ValueError):
+        DBSCAN().fit([1.0, 2.0])
+
+    # Single-row input and all-noise input run cleanly.
+    single = DBSCAN(eps=0.5, min_samples=2).fit([[1.0, 2.0]])
+    np.testing.assert_array_equal(single.labels_, [-1])
+    assert single.core_sample_indices_.size == 0
+
+    sparse = DBSCAN(eps=0.5, min_samples=3).fit([[0.0, 0.0], [5.0, 5.0], [10.0, 10.0]])
+    np.testing.assert_array_equal(sparse.labels_, [-1, -1, -1])
 
 
 def test_dbscan_separates_moons_and_matches_sklearn() -> None:

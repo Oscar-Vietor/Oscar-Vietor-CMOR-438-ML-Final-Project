@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Literal, Self
 
 import numpy as np
+import pandas as pd
 from numpy.typing import ArrayLike, NDArray
 
 from dsm_project.algorithms.student._base import (
@@ -269,6 +270,10 @@ class RandomForestClassifier(_StudentClassifierMixin):
     max_features
         Feature subset size per split (``"sqrt"``, ``"log2"``, ``"third"``,
         ``None``, ``int``, or ``float`` in ``(0.0, 1.0]``).
+    oob_score
+        Whether to compute out-of-bag generalization accuracy
+        (``oob_score_``) and per-sample OOB class probabilities
+        (``oob_decision_function_``) using unsampled bootstrap observations.
     random_state
         Optional integer seed controlling bootstrap sampling and feature subsets.
 
@@ -282,6 +287,12 @@ class RandomForestClassifier(_StudentClassifierMixin):
         Number of distinct classes observed during :meth:`fit`.
     feature_importances_ : numpy.ndarray of shape (n_features_in_,)
         Mean normalized impurity-decrease feature importances across trees.
+    oob_score_ : float
+        Out-of-bag classification accuracy (present only when
+        ``oob_score=True``).
+    oob_decision_function_ : numpy.ndarray of shape (n_samples, n_classes_)
+        Out-of-bag predicted class probabilities, with ``NaN`` for samples never
+        out-of-bag (present only when ``oob_score=True``).
     n_features_in_ : int
         Number of input features validated during :meth:`fit`.
     """
@@ -326,7 +337,7 @@ class RandomForestClassifier(_StudentClassifierMixin):
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
             raise ValueError("targets must contain one label per observation")
-        if any(item is None for item in y_raw.tolist()):
+        if pd.isna(y_raw).any():
             raise ValueError("targets must not contain missing values")
         if np.issubdtype(y_raw.dtype, np.floating) and not np.isfinite(y_raw).all():
             raise ValueError("targets must not contain missing or non-finite values")
@@ -380,6 +391,10 @@ class RandomForestClassifier(_StudentClassifierMixin):
                 if np.any(valid)
                 else 0.0
             )
+        else:
+            for attr in ("oob_score_", "oob_decision_function_"):
+                if hasattr(self, attr):
+                    delattr(self, attr)
         return self
 
     def predict_proba(self, features: ArrayLike) -> NDArray[np.float64]:
@@ -415,6 +430,10 @@ class RandomForestRegressor(_StudentRegressorMixin):
         Minimum samples required in each child leaf (``>= 1``).
     max_features
         Feature subset size per split (default ``"third"``).
+    oob_score
+        Whether to compute out-of-bag :math:`R^2` (``oob_score_``) and
+        per-sample OOB predictions (``oob_prediction_``) from unsampled
+        bootstrap observations.
     random_state
         Optional integer seed controlling bootstrap sampling and feature subsets.
 
@@ -424,6 +443,11 @@ class RandomForestRegressor(_StudentRegressorMixin):
         Fitted base regression trees.
     feature_importances_ : numpy.ndarray of shape (n_features_in_,)
         Mean normalized variance-reduction feature importances across trees.
+    oob_score_ : float
+        Out-of-bag :math:`R^2` score (present only when ``oob_score=True``).
+    oob_prediction_ : numpy.ndarray of shape (n_samples,)
+        Out-of-bag continuous predictions, with ``NaN`` for samples never
+        out-of-bag (present only when ``oob_score=True``).
     n_features_in_ : int
         Number of input features validated during :meth:`fit`.
     """
@@ -517,6 +541,10 @@ class RandomForestRegressor(_StudentRegressorMixin):
                 )
             else:
                 self.oob_score_ = 0.0
+        else:
+            for attr in ("oob_score_", "oob_prediction_"):
+                if hasattr(self, attr):
+                    delattr(self, attr)
         return self
 
     def predict(self, features: ArrayLike) -> NDArray[np.float64]:
@@ -546,12 +574,19 @@ def _validate_boosting_params(
     )
     if max_depth is None:
         raise ValueError("max_depth must be a positive integer for gradient boosting")
-    if isinstance(learning_rate, bool) or (
-        not np.isfinite(learning_rate) or learning_rate <= 0.0
+    if (
+        isinstance(learning_rate, bool)
+        or not isinstance(learning_rate, (int, float, np.number))
+        or not np.isfinite(float(learning_rate))
+        or float(learning_rate) <= 0.0
     ):
         raise ValueError("learning_rate must be finite and > 0.0")
-    if isinstance(subsample, bool) or (
-        not np.isfinite(subsample) or subsample <= 0.0 or subsample > 1.0
+    if (
+        isinstance(subsample, bool)
+        or not isinstance(subsample, (int, float, np.number))
+        or not np.isfinite(float(subsample))
+        or float(subsample) <= 0.0
+        or float(subsample) > 1.0
     ):
         raise ValueError("subsample must be finite and in (0.0, 1.0]")
 
@@ -819,7 +854,7 @@ class GradientBoostingClassifier(_StudentClassifierMixin):
         y_raw = np.asarray(targets)
         if y_raw.ndim != 1 or y_raw.shape[0] != array.shape[0]:
             raise ValueError("targets must contain one label per observation")
-        if any(item is None for item in y_raw.tolist()):
+        if pd.isna(y_raw).any():
             raise ValueError("targets must not contain missing values")
         if np.issubdtype(y_raw.dtype, np.floating) and not np.isfinite(y_raw).all():
             raise ValueError("targets must not contain missing or non-finite values")

@@ -32,20 +32,25 @@ class LinearSVM(_StudentClassifierMixin):
 
     where :math:`C > 0` controls inverse regularization strength and the scalar
     intercept :math:`b` is unpenalized when ``fit_intercept=True`` (or fixed to
-    ``0.0`` when ``fit_intercept=False``).
+    ``0.0`` when ``fit_intercept=False``). Updates use a decaying step-size
+    schedule :math:`\\eta_t = \\text{learning\\_rate} / \\sqrt{t}` at epoch
+    :math:`t \\ge 1`.
 
     Parameters
     ----------
     C
         Positive finite inverse L2 regularization strength (:math:`C > 0`).
     learning_rate
-        Positive finite step size for full-batch subgradient updates.
+        Positive finite initial step size for full-batch subgradient updates,
+        decayed at each epoch :math:`t` as ``learning_rate / sqrt(t)``.
     max_iter
         Positive maximum number of subgradient epochs.
     fit_intercept
         Whether to learn an unpenalized scalar intercept :math:`b`.
     tol
-        Nonnegative finite stopping tolerance on consecutive objective changes.
+        Nonnegative finite stopping tolerance; training stops once consecutive
+        objective differences remain ``<= tol`` for 5 consecutive epochs after
+        step 50.
     random_state
         Optional nonnegative integer seed validated for API consistency.
 
@@ -170,6 +175,7 @@ class LinearSVM(_StudentClassifierMixin):
         weights = np.zeros(n_features, dtype=float)
         bias = 0.0
         loss_history: list[float] = []
+        consecutive_small = 0
 
         for step in range(1, int(self.max_iter) + 1):
             step_size = float(self.learning_rate) / np.sqrt(float(step))
@@ -195,11 +201,13 @@ class LinearSVM(_StudentClassifierMixin):
                 np.mean(hinge) + 0.5 * reg_strength * float(weights @ weights)
             )
             loss_history.append(objective)
-            if (
-                len(loss_history) >= 2
-                and abs(loss_history[-2] - loss_history[-1]) <= float(self.tol)
-                and step >= 50
-            ):
+            if len(loss_history) >= 2 and abs(
+                loss_history[-2] - loss_history[-1]
+            ) <= float(self.tol):
+                consecutive_small += 1
+            else:
+                consecutive_small = 0
+            if step >= 50 and consecutive_small >= 5:
                 break
 
         final_margin = y_signed * (array @ weights + bias)

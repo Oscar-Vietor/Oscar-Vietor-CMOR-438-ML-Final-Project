@@ -78,7 +78,7 @@ def test_mlp_finite_difference_gradient_check() -> None:
 
     clf = MLPClassifier(hidden_layer_sizes=(4,), activation="logistic", alpha=0.01)
     coefs_c, ints_c = clf._init_weights((3, 4, 3), rng)
-    _, grad_w_c, _ = clf._loss_and_grads(x, y_cls, 3, coefs_c, ints_c)
+    _, grad_w_c, grad_b_c = clf._loss_and_grads(x, y_cls, 3, coefs_c, ints_c)
     for layer_idx in range(len(coefs_c)):
         for i in range(coefs_c[layer_idx].shape[0]):
             for j in range(coefs_c[layer_idx].shape[1]):
@@ -91,6 +91,76 @@ def test_mlp_finite_difference_gradient_check() -> None:
                 assert grad_w_c[layer_idx][i, j] == pytest.approx(
                     (lp - lm) / (2.0 * eps), abs=1e-6
                 )
+        for j in range(ints_c[layer_idx].shape[0]):
+            orig_b = ints_c[layer_idx][j]
+            ints_c[layer_idx][j] = orig_b + eps
+            lp, _, _ = clf._loss_and_grads(x, y_cls, 3, coefs_c, ints_c)
+            ints_c[layer_idx][j] = orig_b - eps
+            lm, _, _ = clf._loss_and_grads(x, y_cls, 3, coefs_c, ints_c)
+            ints_c[layer_idx][j] = orig_b
+            assert grad_b_c[layer_idx][j] == pytest.approx(
+                (lp - lm) / (2.0 * eps), abs=1e-6
+            )
+
+    # Binary sigmoid (n_classes == 2) weight and bias finite-difference checks.
+    y_bin = np.array([0, 1, 0, 1, 1, 0, 1, 0], dtype=np.int64)
+    clf_bin = MLPClassifier(hidden_layer_sizes=(4,), activation="tanh", alpha=0.02)
+    coefs_b, ints_b = clf_bin._init_weights((3, 4, 1), rng)
+    _, gw_b, gb_b = clf_bin._loss_and_grads(x, y_bin, 2, coefs_b, ints_b)
+    for layer_idx in range(len(coefs_b)):
+        for i in range(coefs_b[layer_idx].shape[0]):
+            for j in range(coefs_b[layer_idx].shape[1]):
+                orig = coefs_b[layer_idx][i, j]
+                coefs_b[layer_idx][i, j] = orig + eps
+                lp, _, _ = clf_bin._loss_and_grads(x, y_bin, 2, coefs_b, ints_b)
+                coefs_b[layer_idx][i, j] = orig - eps
+                lm, _, _ = clf_bin._loss_and_grads(x, y_bin, 2, coefs_b, ints_b)
+                coefs_b[layer_idx][i, j] = orig
+                assert gw_b[layer_idx][i, j] == pytest.approx(
+                    (lp - lm) / (2.0 * eps), abs=1e-6
+                )
+        for j in range(ints_b[layer_idx].shape[0]):
+            orig_b = ints_b[layer_idx][j]
+            ints_b[layer_idx][j] = orig_b + eps
+            lp, _, _ = clf_bin._loss_and_grads(x, y_bin, 2, coefs_b, ints_b)
+            ints_b[layer_idx][j] = orig_b - eps
+            lm, _, _ = clf_bin._loss_and_grads(x, y_bin, 2, coefs_b, ints_b)
+            ints_b[layer_idx][j] = orig_b
+            assert gb_b[layer_idx][j] == pytest.approx(
+                (lp - lm) / (2.0 * eps), abs=1e-6
+            )
+
+
+def test_mlp_minibatch_l2_scaling_matches_full_dataset_objective() -> None:
+    rng = np.random.default_rng(7)
+    x = rng.normal(size=(16, 3))
+    y_reg = rng.normal(size=16)
+    y_cls = np.array([0, 1] * 8, dtype=np.int64)
+    alpha = 2.0
+    n_total = 16
+    batch = slice(0, 4)
+
+    rgr = MLPRegressor(hidden_layer_sizes=(4,), alpha=alpha)
+    coefs_r, ints_r = rgr._init_weights((3, 4, 1), rng)
+    rgr0 = MLPRegressor(hidden_layer_sizes=(4,), alpha=0.0)
+    _, gw_data, _ = rgr0._loss_and_grads(x[batch], y_reg[batch], coefs_r, ints_r)
+    _, gw_batch, _ = rgr._loss_and_grads(
+        x[batch], y_reg[batch], coefs_r, ints_r, n_total=n_total
+    )
+    for l_idx in range(len(coefs_r)):
+        expected = gw_data[l_idx] + (alpha / n_total) * coefs_r[l_idx]
+        np.testing.assert_allclose(gw_batch[l_idx], expected, atol=1e-12)
+
+    clf = MLPClassifier(hidden_layer_sizes=(4,), alpha=alpha)
+    coefs_c, ints_c = clf._init_weights((3, 4, 1), rng)
+    clf0 = MLPClassifier(hidden_layer_sizes=(4,), alpha=0.0)
+    _, gw_c_data, _ = clf0._loss_and_grads(x[batch], y_cls[batch], 2, coefs_c, ints_c)
+    _, gw_c_batch, _ = clf._loss_and_grads(
+        x[batch], y_cls[batch], 2, coefs_c, ints_c, n_total=n_total
+    )
+    for l_idx in range(len(coefs_c)):
+        expected = gw_c_data[l_idx] + (alpha / n_total) * coefs_c[l_idx]
+        np.testing.assert_allclose(gw_c_batch[l_idx], expected, atol=1e-12)
 
 
 def test_mlp_solves_xor_and_is_deterministic() -> None:
@@ -128,8 +198,14 @@ def test_mlp_rejects_invalid_params_shapes_and_unfitted() -> None:
         MLPRegressor(activation="swish")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="alpha"):
         MLPClassifier(alpha=-0.1)
+    with pytest.raises(ValueError, match="alpha"):
+        MLPClassifier(alpha="bad")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="learning_rate_init"):
         MLPRegressor(learning_rate_init=0.0)
+    with pytest.raises(ValueError, match="learning_rate_init"):
+        MLPRegressor(learning_rate_init="bad")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="tol"):
+        MLPClassifier(tol="bad")  # type: ignore[arg-type]
 
     for est in (MLPClassifier(), MLPRegressor()):
         with pytest.raises(RuntimeError, match="fit must be called"):
@@ -139,6 +215,13 @@ def test_mlp_rejects_invalid_params_shapes_and_unfitted() -> None:
 
     with pytest.raises(ValueError, match="at least two"):
         MLPClassifier().fit([[0.0], [1.0]], [1, 1])
+    with pytest.raises(ValueError, match="missing"):
+        MLPClassifier().fit([[0.0], [1.0]], np.array([0, np.nan], dtype=object))
+    for bad_x in ([1.0, 2.0], [[0.0, np.nan], [1.0, 2.0]], [[0.0, np.inf], [1.0, 2.0]]):
+        with pytest.raises(ValueError):
+            MLPClassifier().fit(bad_x, [0, 1])
+        with pytest.raises(ValueError):
+            MLPRegressor().fit(bad_x, [0.0, 1.0])
 
     fitted = MLPRegressor(max_iter=10, random_state=42).fit(
         [[0.0, 1.0], [2.0, 3.0]], [0.0, 1.0]
