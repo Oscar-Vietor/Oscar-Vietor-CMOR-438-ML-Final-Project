@@ -43,6 +43,11 @@ from dsm_project.data.us_apprenticeship import (
     parse_us_apprenticeship_value,
     write_clean_us_apprenticeship,
 )
+from dsm_project.data.us_state_panel import (
+    US_STATE_PANEL_FEATURE_COLUMNS,
+    build_us_state_panel,
+    load_us_state_panel,
+)
 
 __all__ = [
     "BIBBDazubiBuildResult",
@@ -52,6 +57,7 @@ __all__ = [
     "DestatisParsedValue",
     "FORBIDDEN_LEAKAGE_COLUMNS",
     "PRE_OUTCOME_FEATURE_COLUMNS",
+    "US_STATE_PANEL_FEATURE_COLUMNS",
     "USApprenticeshipBuildResult",
     "USApprenticeshipParsedValue",
     "assign_grouped_train_test_split",
@@ -60,10 +66,12 @@ __all__ = [
     "build_clean_bls_lu",
     "build_clean_destatis_21211",
     "build_clean_us_apprenticeship",
+    "build_us_state_panel",
     "compute_sha256",
     "compute_train_only_binary_risk",
     "is_destatis_total_row",
     "load_project_dataset",
+    "load_us_state_panel",
     "make_bibb_observation_id",
     "normalize_us_state",
     "parse_destatis_value",
