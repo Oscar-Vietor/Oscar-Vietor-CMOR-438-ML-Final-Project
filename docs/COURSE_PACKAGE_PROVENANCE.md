@@ -2,11 +2,11 @@
 
 ## Reviewed dependency
 
-- **Template / local package:** `dsm-final-project` (`1.0.3` declared in `pyproject.toml`, module `dsm_project` under `src/dsm_project/`).
+- **Template / local package:** `dsm-final-project` (`1.0.4` declared in `pyproject.toml`, module `dsm_project` under `src/dsm_project/`).
 - **Upstream course release:** Standalone repository derived from the CMOR 438 / INDE 577 project template.
 - **Repository commit at documentation update:** `main` (following completion of Notebooks 01–06, student algorithm suite, and monitoring/drift endpoints).
-- **Lockfile revision (`uv.lock` SHA-256):** `09D53C5D103AA2D5B2F329C989EE3ED5D4DD676D772A3A0A187FF82A97CADF05`.
-- **Observed Python environment versions (`uv run --no-sync`):** `dsm-final-project 1.0.3`, `pandas 3.1.1`, `scikit-learn 1.9.1`, `numpy 2.5.4`, `fastapi 0.165.0`, `pytest 9.2.0`, `ruff 0.17.6` (Note: `uv.lock` may reflect Dependabot updates; `--no-sync` preserves the current tested environment).
+- **Lockfile revision (`uv.lock` SHA-256):** `16FE93C43FB435B79A367FA4D9FF953AA1EE8DDAEC7C1AAF422175F8514EE3DB`.
+- **Observed Python environment versions (`uv run --no-sync`):** `dsm-final-project 1.0.4`, `pandas 3.1.1`, `scikit-learn 1.9.1`, `numpy 2.5.4`, `fastapi 0.165.0`, `pytest 9.2.0`, `ruff 0.17.6` (Note: `uv.lock` may reflect Dependabot updates; `--no-sync` preserves the current tested environment).
 
 ## Shared components used
 
