@@ -24,15 +24,16 @@ Project-specific ingestion, standardization, and audit adapters added inside `sr
 - `src/dsm_project/data/bibb_dazubi.py` (+ `scripts/pull_bibb_dazubi.py`, `scripts/build_bibb_dazubi_clean.py`, `tests/test_bibb_dazubi.py`): pure-stdlib `.xlsx` XML parsing, KldB 2010 crosswalk joins, multiple-of-3 & `<20` `"*"` auditing, NRW 2024 part-time caution flag.
 - `src/dsm_project/data/destatis_21211.py` (+ `scripts/pull_destatis_21211.py`, `scripts/build_destatis_21211_clean.py`, `tests/test_destatis_21211.py`): header-matched streaming `iterparse` extraction across Destatis 2023–2025 `csv-21211-*` workbooks and BStatG § 16 multiple-of-3 audit.
 - `src/dsm_project/data/us_apprenticeship.py` (+ `scripts/pull_us_apprenticeship.py`, `scripts/build_us_apprenticeship_clean.py`, `tests/test_us_apprenticeship.py`): DOL ETA annual HTML + `reactable` JSON extraction, state normalization, union sponsorship flag, and `-1` PII sentinel handling.
-- **Implemented student extensions:** `src/dsm_project/data/bibb_modeling.py`, `src/dsm_project/algorithms/student/` (`RidgeRegressor`, `LogisticClassifier`, `LinearSVM`, `KNNClassifier`, `KNNRegressor`, `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `MLPClassifier`, `MLPRegressor`, `PCA`, `KMeans`, `DBSCAN`), `src/dsm_project/artifacts/student_bundle.py`, and `src/dsm_project/monitoring/drift.py`.
+- **Implemented student extensions:** `src/dsm_project/data/bibb_modeling.py`, `src/dsm_project/data/us_state_panel.py`, `src/dsm_project/algorithms/student/` (`RidgeRegressor`, `LogisticClassifier`, `LinearSVM`, `KNNClassifier`, `KNNRegressor`, `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `MLPClassifier`, `MLPRegressor`, `PCA`, `KMeans`, `DBSCAN`), `src/dsm_project/artifacts/student_bundle.py`, and `src/dsm_project/monitoring/drift.py`.
 
 ## Reproducibility statement
 
 In a clean clone of `Oscar-Vietor-CMOR-438-ML-Final-Project` with Python `>=3.12` and `uv`:
 ```powershell
 uv sync --locked --dev
-uv run ruff check src tests scripts
-uv run pytest tests/test_bls_lu.py tests/test_bibb_dazubi.py tests/test_destatis_21211.py tests/test_us_apprenticeship.py tests/test_configuration_and_data.py tests/test_repository_contract.py -q
+uv run ruff check src tests scripts notebooks
+uv run ruff format --check src tests scripts notebooks
+uv run pytest tests/test_bls_lu.py tests/test_bibb_dazubi.py tests/test_destatis_21211.py tests/test_us_apprenticeship.py tests/test_us_state_panel.py tests/test_configuration_and_data.py tests/test_repository_contract.py -q
 ```
 To regenerate local raw/finalized datasets (`git`-ignored) and verify SHA-256 digests recorded in each dataset's `provenance.json` and `summary.json`:
 ```powershell

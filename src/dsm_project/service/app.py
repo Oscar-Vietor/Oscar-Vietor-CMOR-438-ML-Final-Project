@@ -136,7 +136,7 @@ def create_app(
     provenance = dict(metadata.get("data_provenance", metadata.get("dataset", {})))
     is_offline_fixture = bool(provenance.get("is_offline_fixture", False))
 
-    app = FastAPI(title="DSM Final Project API", version=__version__)
+    app = FastAPI(title="BIBB Dual-Apprenticeship Dissolution API", version=__version__)
     app.state.bundle = bundle
     app.state.is_student_bundle = is_student
     audit_logger = (

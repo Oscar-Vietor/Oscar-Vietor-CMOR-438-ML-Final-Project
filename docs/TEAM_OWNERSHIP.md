@@ -2,13 +2,13 @@
 
 ## Participants
 
-- `@Oscar-Vietor` (`owv1@rice.edu`) — Solo repository maintainer owning data engineering, modeling architecture, documentation, tests, and operations.
+- `@Oscar-Vietor` — Solo repository maintainer owning data engineering, modeling architecture, documentation, tests, and operations.
 
 ## Shared core
 
 Owned and maintained through branch-based pull-request review with `ruff` and `pytest` gates prior to merging:
 - Project architecture, configuration & schema contracts (`src/dsm_project/config.py`, `src/dsm_project/contracts.py`, `src/dsm_project/data/registry.py`, `src/dsm_project/cli.py`).
-- Cross-cutting governance docs (`docs/PRODUCT_CONTRACT.md`, `docs/DATASET_CARD.md`, `docs/decisions/0001-project-scope.md`, `docs/COURSE_PACKAGE_PROVENANCE.md`, `GEMINI.md`).
+- Cross-cutting governance docs (`docs/PRODUCT_CONTRACT.md`, `docs/DATASET_CARD.md`, `docs/decisions/0001-project-scope.md`, `docs/COURSE_PACKAGE_PROVENANCE.md`).
 - Core repository tests (`tests/test_repository_contract.py`, `tests/test_configuration_and_data.py`, `tests/test_experiments.py`, `tests/test_artifact_and_service.py`).
 
 ## Vertical slices and branch structure
