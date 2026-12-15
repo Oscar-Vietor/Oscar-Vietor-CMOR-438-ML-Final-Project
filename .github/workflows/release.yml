@@ -27,7 +27,8 @@ jobs:
         run: |
           uv sync --locked
           uv run python scripts/setup_project.py
-          uv run ruff check src tests scripts
+          uv run ruff check src tests scripts notebooks
+          uv run ruff format --check src tests scripts notebooks
           uv run pytest -q
 
       - name: Build distributable artifacts
