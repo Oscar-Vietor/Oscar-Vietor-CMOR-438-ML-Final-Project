@@ -132,11 +132,23 @@ def test_monitoring_drift_endpoint_and_audit_log_integration(tmp_path: Path) -> 
 
 
 def test_check_drift_cli_exit_codes(tmp_path: Path) -> None:
+    from dsm_project.data.bibb_modeling import assign_grouped_train_test_split
+
     _, saved_dir = build_and_save_student_artifact(
         output_dir=tmp_path / "student_bundle",
         data_path=FIXTURE_CSV,
     )
     audit_path = tmp_path / "cli_audit.jsonl"
+
+    fixture_df = pd.read_csv(FIXTURE_CSV)
+    train_idx, _ = assign_grouped_train_test_split(
+        fixture_df,
+        group_column="occupation_name",
+        test_fraction=0.25,
+        random_state=438,
+    )
+    in_dist_csv = tmp_path / "in_dist.csv"
+    fixture_df.iloc[train_idx].to_csv(in_dist_csv, index=False)
 
     ok_proc = subprocess.run(
         [
@@ -145,7 +157,7 @@ def test_check_drift_cli_exit_codes(tmp_path: Path) -> None:
             "--artifact",
             str(saved_dir),
             "--input-csv",
-            str(FIXTURE_CSV),
+            str(in_dist_csv),
             "--audit-log",
             str(audit_path),
         ],
@@ -153,9 +165,10 @@ def test_check_drift_cli_exit_codes(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert ok_proc.returncode in (0, 2)
+    assert ok_proc.returncode == 0
     report = json.loads(ok_proc.stdout)
-    assert report["n_rows"] == 80
+    assert report["status"] in ("ok", "warning")
+    assert report["n_rows"] == len(train_idx)
 
     shifted_csv = tmp_path / "shifted.csv"
     pd.DataFrame(

@@ -6,7 +6,9 @@ on:
       - main
     paths:
       - "src/**"
+      - "scripts/**"
       - "configs/**"
+      - "data/fixtures/**"
       - "Dockerfile"
       - "compose.yaml"
       - "uv.lock"
@@ -15,7 +17,9 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "scripts/**"
       - "configs/**"
+      - "data/fixtures/**"
       - "Dockerfile"
       - "compose.yaml"
       - "uv.lock"
