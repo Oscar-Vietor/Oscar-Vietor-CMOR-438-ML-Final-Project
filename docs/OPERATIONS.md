@@ -71,7 +71,7 @@ uv run python scripts/check_drift.py \
   --audit-log artifacts/audit.jsonl
 ```
 
-Exit code is `0` when status is `"ok"` or `"warning"`, and `2` when `"alert"` is triggered.
+Exit code is `0` when status is `"ok"` or `"warning"`, and `2` when `"alert"` is triggered. Note that running this command on the full `data/fixtures/bibb_dazubi_sample.csv` against a fixture-trained bundle intentionally returns exit code `2` (`status: "alert"`) because the 3 held-out fixture occupations shift quartiles relative to the 56-row training split (passing only training-split rows returns exit code `0`).
 
 ---
 

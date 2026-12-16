@@ -9,7 +9,7 @@ Empirical machine-learning system for Rice University **CMOR 438 / INDE 577** in
 ## 1. Scientific & Practical Goals
 
 1. **Predict premature contract dissolution in German dual VET (Supervised Regression & Classification):** Estimate occupation- and state-level contract dissolution rates (`early_termination_rate_lq_pct`, *Lösungsquote*) and elevated-risk tiers (`high_dissolution_risk`) strictly from pre-outcome entrant demographics and prior-schooling composition, evaluated under grouped `occupation_name` holdout splits with zero occupation overlap.
-2. **Profile U.S. state unionization and apprenticeship regimes (Unsupervised Learning):** Use `PCA` and `KMeans` to identify recurring state-level institutional profiles across the 50 U.S. states and Washington, D.C. (`FY 2014–2021`, excluding `FY 2012–2013` due to the `active_during_period` vs. `active_end_of_period` metric break).
+2. **Profile U.S. state unionization and apprenticeship regimes (Unsupervised Learning):** Use `PCA`, `KMeans`, and `DBSCAN` (Notebook 06 density-based outlier screening) to identify recurring state-level institutional profiles across the 50 U.S. states and Washington, D.C. (`FY 2014–2021`, excluding `FY 2012–2013` due to the `active_during_period` vs. `active_end_of_period` metric break).
 3. **Test occupational stratification in German dual training (Unsupervised Learning):** Use `PCA` and `KMeans` on strictly pre-outcome entrant shares (`n = 227` occupations) to test Protsch & Solga's (2016) four-tier occupational stratification, holding out realized dissolution rates for post-hoc evaluation only.
 4. **Package-first engineering:** All reusable data adapters, cleaning pipelines, student-authored NumPy/Python ML estimators, evaluation utilities, artifact serialization, and FastAPI inference endpoints live in `src/dsm_project/` with `pytest` coverage; notebooks import tested package code and focus on scientific narrative, diagnostics, and visualization.
 
@@ -118,8 +118,8 @@ uv run jupyter execute --kernel_name=dsm-project --inplace notebooks/01-bibb-dis
 │   ├── experiments/            # Repeatable supervised & unsupervised experiment runners
 │   ├── evaluation/             # Metrics, bootstrap CIs, & sklearn differential comparisons
 │   ├── artifacts/              # Versioned model bundle save/load contract
-│   ├── service/                # FastAPI inference API (GET /health, /model, POST /predict) & UI
-│   └── monitoring/             # Structured JSON logging
+│   ├── service/                # FastAPI inference API (GET /health, /model, POST /predict, /monitoring/drift) & UI
+│   └── monitoring/             # Structured JSON logging & feature drift detection (drift.py)
 └── tests/                      # Unit, analytic, differential, contract, API, & notebook execution tests
 ```
 
@@ -151,7 +151,7 @@ Raw and finalized data files are stored locally under `data/raw/`, `data/finaliz
 
 | Dataset Key | Source & Portal | License / Terms | Reproducible Pull & Build Commands |
 | --- | --- | --- | --- |
-| `de_bibb_dazubi` | Bundesinstitut für Berufsbildung (BIBB) DAZUBI (`https://www.bibb.de/de/12129.php`) | **CC BY-SA 4.0** | `uv run python scripts/pull_bibb_dazubi.py` -> `uv run python scripts/build_bibb_dazubi_clean.py` |
+| `de_bibb_dazubi` | Bundesinstitut für Berufsbildung (BIBB) DAZUBI (`https://www.bibb.de/de/12129.php`) | **CC BY-SA 4.0** | `uv run python scripts/pull_bibb_dazubi.py` -> `uv run python scripts/build_bibb_dazubi_clean.py` -> `uv run python scripts/build_bibb_modeling_table.py` |
 | `de_destatis_21211` | Statistisches Bundesamt (Destatis) EVAS `21211` (`destatis.de`) | Destatis public attribution (`© Statistisches Bundesamt, 2026`) | `uv run python scripts/pull_destatis_21211.py` -> `uv run python scripts/build_destatis_21211_clean.py` |
 | `us_unions` | U.S. BLS Current Population Survey `lu.*` (`https://download.bls.gov/pub/time.series/lu/`) | Public U.S. federal statistical flat files | `uv run python scripts/pull_bls_lu.py` -> `uv run python scripts/build_lu_clean.py` |
 | `us_apprenticeship` | U.S. DOL ETA (`dol.gov/.../statistics/2011..2021`) & `apprenticeship.gov` Grantee Report | Public U.S. federal public-domain releases | `uv run python scripts/pull_us_apprenticeship.py` -> `uv run python scripts/build_us_apprenticeship_clean.py` |
