@@ -134,6 +134,10 @@ def test_logistic_rejects_invalid_params_targets_shapes_and_unfitted() -> None:
         fitted.predict([[1.0, 2.0, 3.0]])
     with pytest.raises(ValueError, match="finite"):
         fitted.predict_proba([[1.0, np.inf]])
+    for bad_thr in (0.0, 1.0, -0.2, 1.5, float("nan"), True):
+        fitted.set_params(threshold=bad_thr)
+        with pytest.raises(ValueError, match="threshold"):
+            fitted.predict([[1.0, 2.0]])
 
 
 def test_logistic_is_deterministic_and_matches_sklearn_reference() -> None:

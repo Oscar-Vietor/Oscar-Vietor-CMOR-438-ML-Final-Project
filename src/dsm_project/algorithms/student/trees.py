@@ -610,6 +610,18 @@ class DecisionTreeRegressor(_StudentRegressorMixin):
             raise ValueError("min_impurity_decrease must be finite and >= 0.0")
         if isinstance(max_features, bool):
             raise ValueError("max_features cannot be a boolean")
+        if max_features is not None and max_features not in ("sqrt", "log2", "third"):
+            if isinstance(max_features, (int, np.integer)):
+                if int(max_features) < 1:
+                    raise ValueError("integer max_features must be >= 1")
+            elif isinstance(max_features, (float, np.floating)):
+                fval = float(max_features)
+                if not np.isfinite(fval) or fval <= 0.0 or fval > 1.0:
+                    raise ValueError("float max_features must be in (0.0, 1.0]")
+            else:
+                raise ValueError(
+                    f"Unsupported max_features specification: {max_features!r}"
+                )
         if random_state is not None and (
             isinstance(random_state, bool)
             or not isinstance(random_state, (int, np.integer))

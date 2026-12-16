@@ -90,6 +90,12 @@ def test_pca_rejects_invalid_hyperparameters_shapes_and_unfitted() -> None:
     with pytest.raises(ValueError, match="n_components"):
         model.fit([[0.0, 1.0], [1.0, 2.0]])
 
+    # NumPy integer hyperparameters are accepted cleanly.
+    np_pca = PCA(n_components=np.int64(1), random_state=np.int64(42)).fit(
+        [[0.0, 1.0], [1.0, 2.0], [2.0, 3.0]]
+    )
+    assert np_pca.n_components_ == 1
+
 
 def test_pca_reproducibility_constant_input_and_pipeline_composition() -> None:
     rng = np.random.default_rng(438)

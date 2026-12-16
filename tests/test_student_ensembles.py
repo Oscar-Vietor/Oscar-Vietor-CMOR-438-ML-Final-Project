@@ -70,6 +70,38 @@ def test_gradient_boosting_hand_computable_one_step_residual() -> None:
     assert gbr.train_loss_[0] == pytest.approx(6.25)
 
 
+def test_gradient_boosting_classifier_analytic_newton_leaf_and_determinism() -> None:
+    # Balanced binary target [0, 0, 1, 1] -> init_logit = 0.0, p0 = 0.5,
+    # residuals = [-0.5, -0.5, +0.5, +0.5], Hessian sum = 2 * 0.25 = 0.5 per leaf,
+    # so Newton leaf updates are [-1.0/0.5, +1.0/0.5] = [-2.0, +2.0].
+    # With learning_rate=0.5, stage-1 logits = [-1.0, -1.0, +1.0, +1.0].
+    x = np.array([[0.0], [1.0], [3.0], [4.0]])
+    y = np.array([0, 0, 1, 1])
+
+    gbc = GradientBoostingClassifier(
+        n_estimators=1, learning_rate=0.5, max_depth=1, random_state=42
+    ).fit(x, y)
+    assert gbc.init_logit_ == pytest.approx(0.0)
+    expected_p1 = 1.0 / (1.0 + np.exp(-np.array([-1.0, -1.0, 1.0, 1.0])))
+    np.testing.assert_allclose(gbc.predict_proba(x)[:, 1], expected_p1, atol=1e-12)
+    np.testing.assert_array_equal(gbc.predict(x), [0, 0, 1, 1])
+    assert gbc.train_loss_[0] == pytest.approx(
+        float(np.logaddexp(0.0, -1.0)), abs=1e-12
+    )
+
+    x_cls, y_cls = make_classification(
+        n_samples=80, n_features=5, n_informative=3, n_redundant=0, random_state=438
+    )
+    gbc_a = GradientBoostingClassifier(
+        n_estimators=15, learning_rate=0.1, max_depth=2, subsample=0.8, random_state=42
+    ).fit(x_cls, y_cls)
+    gbc_b = GradientBoostingClassifier(
+        n_estimators=15, learning_rate=0.1, max_depth=2, subsample=0.8, random_state=42
+    ).fit(x_cls, y_cls)
+    np.testing.assert_allclose(gbc_a.predict_proba(x_cls), gbc_b.predict_proba(x_cls))
+    np.testing.assert_allclose(gbc_a.train_loss_, gbc_b.train_loss_)
+
+
 def test_ensemble_determinism_and_monotonic_loss() -> None:
     x_reg, y_reg = make_regression(
         n_samples=100, n_features=5, noise=5.0, random_state=438

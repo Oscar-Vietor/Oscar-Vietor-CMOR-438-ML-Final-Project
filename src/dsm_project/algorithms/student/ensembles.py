@@ -896,10 +896,7 @@ class GradientBoostingClassifier(_StudentClassifierMixin):
             f_logits = f_logits + self.learning_rate * tree.predict(array)
             estimators.append(tree)
 
-            p_next = np.clip(_sigmoid(f_logits), 1e-12, 1.0 - 1e-12)
-            loss = -float(
-                np.mean(y_bin * np.log(p_next) + (1.0 - y_bin) * np.log(1.0 - p_next))
-            )
+            loss = float(np.mean(np.logaddexp(0.0, f_logits) - y_bin * f_logits))
             train_loss.append(loss)
 
         self.init_logit_ = init_logit

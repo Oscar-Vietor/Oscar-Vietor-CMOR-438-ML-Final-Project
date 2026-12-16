@@ -126,6 +126,18 @@ class LogisticClassifier(_StudentClassifierMixin):
         self.tolerance = float(tolerance)
 
     @staticmethod
+    def _validate_threshold(threshold: object) -> float:
+        """Validate decision-threshold parameter ``threshold`` in ``(0, 1)``."""
+        if isinstance(threshold, bool) or not isinstance(
+            threshold, (int, float, np.number)
+        ):
+            raise ValueError("threshold must be a finite real number in (0, 1)")
+        thr_val = float(threshold)
+        if not np.isfinite(thr_val) or not (0.0 < thr_val < 1.0):
+            raise ValueError("threshold must lie strictly between 0 and 1")
+        return thr_val
+
+    @staticmethod
     def _validate_hyperparameters(
         *,
         C: object,
@@ -142,13 +154,7 @@ class LogisticClassifier(_StudentClassifierMixin):
             raise ValueError("C must be finite and strictly positive")
         if not isinstance(fit_intercept, (bool, np.bool_)):
             raise ValueError("fit_intercept must be a boolean")
-        if isinstance(threshold, bool) or not isinstance(
-            threshold, (int, float, np.number)
-        ):
-            raise ValueError("threshold must be a finite real number in (0, 1)")
-        thr_val = float(threshold)
-        if not np.isfinite(thr_val) or not (0.0 < thr_val < 1.0):
-            raise ValueError("threshold must lie strictly between 0 and 1")
+        LogisticClassifier._validate_threshold(threshold)
         if isinstance(max_iterations, bool) or not isinstance(
             max_iterations, (int, np.integer)
         ):
@@ -354,5 +360,6 @@ class LogisticClassifier(_StudentClassifierMixin):
         numpy.ndarray of shape (n_samples,)
             Predicted labels from ``classes_``.
         """
+        thr_val = self._validate_threshold(self.threshold)
         pos_prob = self.predict_proba(features)[:, 1]
-        return np.asarray(self.classes_[(pos_prob >= self.threshold).astype(int)])
+        return np.asarray(self.classes_[(pos_prob >= thr_val).astype(int)])

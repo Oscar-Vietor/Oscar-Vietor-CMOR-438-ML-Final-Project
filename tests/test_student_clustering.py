@@ -128,6 +128,15 @@ def test_kmeans_rejects_invalid_hyperparameters_shapes_and_unfitted() -> None:
     with pytest.raises(ValueError, match="n_clusters"):
         model.fit([[0.0, 0.0], [1.0, 1.0]])
 
+    # NumPy integer hyperparameters are accepted cleanly.
+    np_km = KMeans(
+        n_clusters=np.int64(2),
+        max_iter=np.int64(20),
+        n_init=np.int64(2),
+        random_state=np.int64(42),
+    ).fit([[0.0, 0.0], [0.2, 0.1], [5.0, 5.0]])
+    assert np_km.labels_.shape == (3,)
+
 
 def test_kmeans_reproducibility_pipeline_and_duplicate_points() -> None:
     rng = np.random.default_rng(438)
