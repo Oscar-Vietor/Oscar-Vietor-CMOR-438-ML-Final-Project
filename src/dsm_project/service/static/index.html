@@ -131,7 +131,7 @@
 
         const rates = data.predicted_dissolution_rate_pct || [];
         const flags = data.high_dissolution_risk || [];
-        const q75 = typeof data.q75_threshold === "number" ? data.q75_threshold : 36.91;
+        const q75 = typeof data.q75_threshold === "number" ? data.q75_threshold : 35.89;
         const rate = rates.length ? Number(rates[0]) : 0;
         const isHigh = flags.length ? flags[0] === 1 : rate >= q75;
 
