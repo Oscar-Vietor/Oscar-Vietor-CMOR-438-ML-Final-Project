@@ -6,7 +6,7 @@
 - **Source revision:** `main` (incorporating Notebooks 01–06, `STUDENT_ALGORITHMS`, and `dsm_project.monitoring`).
 - **Training-data identity:** Non-leaking modeling table `data/local/bibb_dazubi_modeling_table.csv` built via `dsm_project.data.bibb_modeling.write_bibb_modeling_table` from finalized `data/finalized/de_bibb_dazubi/bibb_dazubi_indicators_states_2025_clean.csv` (`3,789` raw state-occupation rows -> `1,923` filtered rows across `227` occupations and `16` Bundesländer; train `1,443` rows / `170` occupations, holdout `480` rows / `57` unseen occupations, `0` group overlap).
 - **Configuration identity:** [configs/student.toml.example](../configs/student.toml.example) (copied/adapted locally to git-ignored `configs/student.toml`).
-- **Course package version:** `dsm-final-project 1.0.5` (`uv.lock` SHA-256 `205DB6082C333E10149632E31DD02C1A76F9F037742B1FE7B0B94BA2451AB4F1`; self-contained local package).
+- **Course package version:** `dsm-final-project 1.0.6` (`uv.lock` SHA-256 `7667989CAC2C78377B04EEC84AE83BFE336B33C096967870587B290D0D4E8A4D`; self-contained local package).
 
 ## Intended use
 
