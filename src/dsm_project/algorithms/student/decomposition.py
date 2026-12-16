@@ -106,26 +106,26 @@ class PCA(_StudentTransformerMixin):
             n_components=n_components,
             random_state=random_state,
         )
-        self.n_components = n_components
-        self.random_state = random_state
+        self.n_components = None if n_components is None else int(n_components)
+        self.random_state = None if random_state is None else int(random_state)
 
     @staticmethod
     def _validate_hyperparameters(
         *,
-        n_components: int | None,
-        random_state: int | None,
+        n_components: object,
+        random_state: object,
     ) -> None:
         """Validate constructor and ``set_params`` hyperparameter values."""
         if n_components is not None and (
             isinstance(n_components, bool)
-            or not isinstance(n_components, int)
-            or n_components < 1
+            or not isinstance(n_components, (int, np.integer))
+            or int(n_components) < 1
         ):
             raise ValueError("n_components must be None or an integer >= 1")
         if random_state is not None and (
             isinstance(random_state, bool)
-            or not isinstance(random_state, int)
-            or random_state < 0
+            or not isinstance(random_state, (int, np.integer))
+            or int(random_state) < 0
         ):
             raise ValueError("random_state must be None or a nonnegative integer")
 
@@ -185,7 +185,7 @@ class PCA(_StudentTransformerMixin):
         n_samples, n_features = x.shape
         max_components = min(n_samples, n_features)
 
-        n_comp = max_components if self.n_components is None else self.n_components
+        n_comp = max_components if self.n_components is None else int(self.n_components)
         if n_comp > max_components:
             raise ValueError(
                 f"n_components={n_comp} must be <= min(n_samples, n_features)="

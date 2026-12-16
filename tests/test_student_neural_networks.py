@@ -130,6 +130,77 @@ def test_mlp_finite_difference_gradient_check() -> None:
                 (lp - lm) / (2.0 * eps), abs=1e-6
             )
 
+    # ReLU hidden-layer finite-difference gradient checks (stay away from kink z=0).
+    x_relu = np.array(
+        [
+            [-1.5, 0.8, 0.4],
+            [0.9, -1.2, 0.6],
+            [1.4, 0.7, -0.5],
+            [-0.8, -1.1, 1.3],
+            [0.6, 1.5, -1.1],
+            [-1.3, 0.4, -0.9],
+            [1.1, -0.6, 1.2],
+            [-0.5, 1.3, 0.7],
+        ]
+    )
+    rgr_relu = MLPRegressor(hidden_layer_sizes=(4,), activation="relu", alpha=0.01)
+    coefs_rr, ints_rr = rgr_relu._init_weights((3, 4, 1), np.random.default_rng(11))
+    ints_rr[0] = np.array([0.8, -0.9, 1.1, -0.7])
+    _, pre_rr = rgr_relu._forward(x_relu, coefs_rr, ints_rr)
+    assert float(np.min(np.abs(pre_rr[0]))) > 1e-2
+    _, gw_rr, gb_rr = rgr_relu._loss_and_grads(x_relu, y_reg, coefs_rr, ints_rr)
+    for layer_idx in range(len(coefs_rr)):
+        for i in range(coefs_rr[layer_idx].shape[0]):
+            for j in range(coefs_rr[layer_idx].shape[1]):
+                orig = coefs_rr[layer_idx][i, j]
+                coefs_rr[layer_idx][i, j] = orig + eps
+                lp, _, _ = rgr_relu._loss_and_grads(x_relu, y_reg, coefs_rr, ints_rr)
+                coefs_rr[layer_idx][i, j] = orig - eps
+                lm, _, _ = rgr_relu._loss_and_grads(x_relu, y_reg, coefs_rr, ints_rr)
+                coefs_rr[layer_idx][i, j] = orig
+                assert gw_rr[layer_idx][i, j] == pytest.approx(
+                    (lp - lm) / (2.0 * eps), abs=1e-6
+                )
+        for j in range(ints_rr[layer_idx].shape[0]):
+            orig_b = ints_rr[layer_idx][j]
+            ints_rr[layer_idx][j] = orig_b + eps
+            lp, _, _ = rgr_relu._loss_and_grads(x_relu, y_reg, coefs_rr, ints_rr)
+            ints_rr[layer_idx][j] = orig_b - eps
+            lm, _, _ = rgr_relu._loss_and_grads(x_relu, y_reg, coefs_rr, ints_rr)
+            ints_rr[layer_idx][j] = orig_b
+            assert gb_rr[layer_idx][j] == pytest.approx(
+                (lp - lm) / (2.0 * eps), abs=1e-6
+            )
+
+    clf_relu = MLPClassifier(hidden_layer_sizes=(4,), activation="relu", alpha=0.01)
+    coefs_cr, ints_cr = clf_relu._init_weights((3, 4, 3), np.random.default_rng(11))
+    ints_cr[0] = np.array([0.8, -0.9, 1.1, -0.7])
+    _, pre_cr = clf_relu._forward(x_relu, coefs_cr, ints_cr)
+    assert float(np.min(np.abs(pre_cr[0]))) > 1e-2
+    _, gw_cr, gb_cr = clf_relu._loss_and_grads(x_relu, y_cls, 3, coefs_cr, ints_cr)
+    for layer_idx in range(len(coefs_cr)):
+        for i in range(coefs_cr[layer_idx].shape[0]):
+            for j in range(coefs_cr[layer_idx].shape[1]):
+                orig = coefs_cr[layer_idx][i, j]
+                coefs_cr[layer_idx][i, j] = orig + eps
+                lp, _, _ = clf_relu._loss_and_grads(x_relu, y_cls, 3, coefs_cr, ints_cr)
+                coefs_cr[layer_idx][i, j] = orig - eps
+                lm, _, _ = clf_relu._loss_and_grads(x_relu, y_cls, 3, coefs_cr, ints_cr)
+                coefs_cr[layer_idx][i, j] = orig
+                assert gw_cr[layer_idx][i, j] == pytest.approx(
+                    (lp - lm) / (2.0 * eps), abs=1e-6
+                )
+        for j in range(ints_cr[layer_idx].shape[0]):
+            orig_b = ints_cr[layer_idx][j]
+            ints_cr[layer_idx][j] = orig_b + eps
+            lp, _, _ = clf_relu._loss_and_grads(x_relu, y_cls, 3, coefs_cr, ints_cr)
+            ints_cr[layer_idx][j] = orig_b - eps
+            lm, _, _ = clf_relu._loss_and_grads(x_relu, y_cls, 3, coefs_cr, ints_cr)
+            ints_cr[layer_idx][j] = orig_b
+            assert gb_cr[layer_idx][j] == pytest.approx(
+                (lp - lm) / (2.0 * eps), abs=1e-6
+            )
+
 
 def test_mlp_minibatch_l2_scaling_matches_full_dataset_objective() -> None:
     rng = np.random.default_rng(7)
@@ -189,6 +260,25 @@ def test_mlp_solves_xor_and_is_deterministic() -> None:
     np.testing.assert_array_equal(m1.predict(x_xor), y_xor)
     np.testing.assert_allclose(m1.predict_proba(x_xor), m2.predict_proba(x_xor))
     assert m1.loss_curve_[-1] < m1.loss_curve_[0]
+
+    r1 = MLPRegressor(
+        hidden_layer_sizes=(12,),
+        activation="relu",
+        learning_rate_init=0.01,
+        max_iter=150,
+        batch_size=4,
+        random_state=438,
+    ).fit(x_xor, np.array([0.0, 1.0, 1.0, 0.0]))
+    r2 = MLPRegressor(
+        hidden_layer_sizes=(12,),
+        activation="relu",
+        learning_rate_init=0.01,
+        max_iter=150,
+        batch_size=4,
+        random_state=438,
+    ).fit(x_xor, np.array([0.0, 1.0, 1.0, 0.0]))
+    np.testing.assert_allclose(r1.predict(x_xor), r2.predict(x_xor))
+    assert r1.loss_curve_[-1] < r1.loss_curve_[0]
 
 
 def test_mlp_rejects_invalid_params_shapes_and_unfitted() -> None:

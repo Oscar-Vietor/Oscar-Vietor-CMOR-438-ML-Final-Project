@@ -197,6 +197,22 @@ def test_tree_is_deterministic_and_matches_sklearn_reference() -> None:
         tree_a.feature_importances_, ref.feature_importances_, atol=1e-12
     )
 
+    ent_student = DecisionTreeClassifier(max_depth=3, criterion="entropy").fit(
+        features, targets
+    )
+    ent_ref = SklearnDecisionTreeClassifier(
+        max_depth=3, criterion="entropy", random_state=438
+    ).fit(features, targets)
+    np.testing.assert_allclose(
+        ent_student.predict_proba(features), ent_ref.predict_proba(features), atol=1e-12
+    )
+    np.testing.assert_array_equal(
+        ent_student.predict(features), ent_ref.predict(features)
+    )
+    np.testing.assert_allclose(
+        ent_student.feature_importances_, ent_ref.feature_importances_, atol=1e-12
+    )
+
 
 def test_tree_matches_reference_inside_configured_pipeline() -> None:
     config = load_config("configs/example.toml")
@@ -254,6 +270,9 @@ def test_decision_tree_regressor_analytic_validation_and_sklearn() -> None:
         DecisionTreeRegressor().predict([[1.0]])
     with pytest.raises(ValueError, match="max_depth"):
         DecisionTreeRegressor(max_depth=-1)
+    for bad_mf in ("bad", -1, 0, 1.5, 0.0, float("nan"), True):
+        with pytest.raises(ValueError, match="max_features"):
+            DecisionTreeRegressor(max_features=bad_mf)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="finite"):
         DecisionTreeRegressor().fit([[1.0], [2.0]], [1.0, np.nan])
 

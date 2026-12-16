@@ -121,39 +121,45 @@ class KMeans(_StudentClustererMixin):
         self.max_iter = int(max_iter)
         self.tol = float(tol)
         self.n_init = int(n_init)
-        self.random_state = random_state
+        self.random_state = None if random_state is None else int(random_state)
 
     @staticmethod
     def _validate_hyperparameters(
         *,
-        n_clusters: int,
-        max_iter: int,
-        tol: float,
-        n_init: int,
-        random_state: int | None,
+        n_clusters: object,
+        max_iter: object,
+        tol: object,
+        n_init: object,
+        random_state: object,
     ) -> None:
         """Validate constructor and ``set_params`` hyperparameter values."""
-        if isinstance(n_clusters, bool) or not isinstance(n_clusters, int):
+        if (
+            isinstance(n_clusters, bool)
+            or not isinstance(n_clusters, (int, np.integer))
+            or int(n_clusters) < 1
+        ):
             raise ValueError("n_clusters must be an integer >= 1")
-        if n_clusters < 1:
-            raise ValueError("n_clusters must be an integer >= 1")
-        if isinstance(max_iter, bool) or not isinstance(max_iter, int):
+        if (
+            isinstance(max_iter, bool)
+            or not isinstance(max_iter, (int, np.integer))
+            or int(max_iter) < 1
+        ):
             raise ValueError("max_iter must be an integer >= 1")
-        if max_iter < 1:
-            raise ValueError("max_iter must be an integer >= 1")
-        if isinstance(tol, bool) or not isinstance(tol, (int, float)):
+        if isinstance(tol, bool) or not isinstance(tol, (int, float, np.number)):
             raise ValueError("tol must be a finite float >= 0.0")
         tol_float = float(tol)
         if not np.isfinite(tol_float) or tol_float < 0.0:
             raise ValueError("tol must be a finite float >= 0.0")
-        if isinstance(n_init, bool) or not isinstance(n_init, int):
-            raise ValueError("n_init must be an integer >= 1")
-        if n_init < 1:
+        if (
+            isinstance(n_init, bool)
+            or not isinstance(n_init, (int, np.integer))
+            or int(n_init) < 1
+        ):
             raise ValueError("n_init must be an integer >= 1")
         if random_state is not None and (
             isinstance(random_state, bool)
-            or not isinstance(random_state, int)
-            or random_state < 0
+            or not isinstance(random_state, (int, np.integer))
+            or int(random_state) < 0
         ):
             raise ValueError("random_state must be None or a nonnegative integer")
 
@@ -200,17 +206,20 @@ class KMeans(_StudentClustererMixin):
         rng: np.random.Generator,
     ) -> tuple[NDArray[np.float64], NDArray[np.int64], float, int, bool]:
         """Execute one ``k-means++`` + Lloyd optimization run."""
-        centers = self._kmeans_plus_plus_init(x, self.n_clusters, rng)
+        n_clusters = int(self.n_clusters)
+        max_iter = int(self.max_iter)
+        tol = float(self.tol)
+        centers = self._kmeans_plus_plus_init(x, n_clusters, rng)
         converged = False
         n_iter = 0
         labels = np.zeros(x.shape[0], dtype=np.int64)
 
-        for iteration in range(1, self.max_iter + 1):
+        for iteration in range(1, max_iter + 1):
             n_iter = iteration
             dists_sq = self._squared_distances(x, centers)
             labels = np.argmin(dists_sq, axis=1).astype(np.int64)
 
-            counts = np.bincount(labels, minlength=self.n_clusters)
+            counts = np.bincount(labels, minlength=n_clusters)
             empty_clusters = np.flatnonzero(counts == 0)
             if empty_clusters.size > 0:
                 point_errors = dists_sq[np.arange(x.shape[0]), labels].copy()
@@ -225,12 +234,12 @@ class KMeans(_StudentClustererMixin):
                     point_errors[farthest_idx] = -np.inf
 
             new_centers = np.empty_like(centers)
-            for k in range(self.n_clusters):
+            for k in range(n_clusters):
                 new_centers[k] = np.mean(x[labels == k], axis=0)
 
             center_shift = float(np.sum((new_centers - centers) ** 2))
             centers = new_centers
-            if center_shift <= self.tol:
+            if center_shift <= tol:
                 converged = True
                 break
 
@@ -274,19 +283,22 @@ class KMeans(_StudentClustererMixin):
             random_state=self.random_state,
         )
         x = self._validate_features(features)
-        if x.shape[0] < self.n_clusters:
+        n_clusters = int(self.n_clusters)
+        n_init = int(self.n_init)
+        seed = None if self.random_state is None else int(self.random_state)
+        if x.shape[0] < n_clusters:
             raise ValueError(
-                f"n_samples={x.shape[0]} must be >= n_clusters={self.n_clusters}"
+                f"n_samples={x.shape[0]} must be >= n_clusters={n_clusters}"
             )
 
-        rng = np.random.default_rng(self.random_state)
+        rng = np.random.default_rng(seed)
         best_inertia = np.inf
         best_centers: NDArray[np.float64] | None = None
         best_labels: NDArray[np.int64] | None = None
         best_n_iter = 0
         best_converged = False
 
-        for _ in range(self.n_init):
+        for _ in range(n_init):
             run_seed = int(rng.integers(0, 2**32 - 1))
             run_rng = np.random.default_rng(run_seed)
             centers, labels, inertia, n_iter, converged = self._run_single_init(

@@ -59,7 +59,8 @@ def test_evaluate_feature_drift_ok_warning_and_alert() -> None:
     mild = in_dist.copy()
     mild.iloc[0, 0] = 41.0
     warn_report = evaluate_feature_drift(ref, mild)
-    assert warn_report["status"] in ("warning", "alert")
+    assert warn_report["status"] == "warning"
+    assert "new_contracts_female_pct" in warn_report["warnings"]
 
 
 def test_evaluate_feature_drift_flags_nan_heavy_inputs() -> None:
@@ -100,6 +101,8 @@ def test_prediction_audit_logger_round_trip(tmp_path: Path) -> None:
 
 
 def test_monitoring_drift_endpoint_and_audit_log_integration(tmp_path: Path) -> None:
+    from dsm_project.data.bibb_modeling import assign_grouped_train_test_split
+
     bundle, saved_dir = build_and_save_student_artifact(
         output_dir=tmp_path / "student_bundle",
         data_path=FIXTURE_CSV,
@@ -108,14 +111,21 @@ def test_monitoring_drift_endpoint_and_audit_log_integration(tmp_path: Path) -> 
     client = TestClient(create_app(saved_dir, audit_log_path=audit_path))
 
     fixture_df = pd.read_csv(FIXTURE_CSV)
-    rows = fixture_df[list(PRE_OUTCOME_FEATURE_COLUMNS)].head(10).values.tolist()
+    train_idx, _ = assign_grouped_train_test_split(
+        fixture_df,
+        group_column="occupation_name",
+        test_fraction=0.25,
+        random_state=438,
+    )
+    rows = fixture_df.iloc[train_idx][list(PRE_OUTCOME_FEATURE_COLUMNS)].values.tolist()
 
     pred_resp = client.post("/predict", json={"rows": rows[:2]})
     assert pred_resp.status_code == 200
 
     drift_ok = client.post("/monitoring/drift", json={"rows": rows})
     assert drift_ok.status_code == 200
-    assert drift_ok.json()["n_rows"] == 10
+    assert drift_ok.json()["status"] == "ok"
+    assert drift_ok.json()["n_rows"] == len(train_idx)
 
     shifted_rows = [[99.0, 99.0, 99.0, 99.0, 99.0, 99.0] for _ in range(5)]
     drift_alert = client.post("/monitoring/drift", json={"rows": shifted_rows})
