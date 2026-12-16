@@ -41,6 +41,7 @@ uv run python scripts/pull_bls_lu.py
 uv run python scripts/build_lu_clean.py
 uv run python scripts/pull_bibb_dazubi.py
 uv run python scripts/build_bibb_dazubi_clean.py
+uv run python scripts/build_bibb_modeling_table.py
 uv run python scripts/pull_destatis_21211.py
 uv run python scripts/build_destatis_21211_clean.py
 uv run python scripts/pull_us_apprenticeship.py
